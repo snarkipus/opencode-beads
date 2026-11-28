@@ -28,6 +28,9 @@ jobs:
       - name: Test
         run: bun test
 
+      - name: Test native qualification harness fixtures
+        run: python3 -B scripts/test-native-qualification.py
+
       - name: Lint, format check, and typecheck
         run: bun run check
 
