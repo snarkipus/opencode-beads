@@ -10,12 +10,12 @@
 
 ## Where truth lives
 
-Start with [`docs/README.md`](docs/README.md). It indexes current documents and their distinct responsibilities. You do not need to read `docs/reviews/` or dated records to learn current behavior.
+Start with [`docs/README.md`](docs/README.md). It indexes current documents and their distinct responsibilities.
 
 - **Intended behavior** lives in the canonical specs `openspec/specs/*/spec.md`. Requirements and scenarios change only through an owner-approved OpenSpec change. Editorial fixes to a spec's Purpose are allowed.
 - **Packaged guidance** in `assets/oc-beads/` ships to users and is behavioral, so edit it like source, not like docs.
 - **User docs** are `README.md` (concise onboarding) and `docs/user-guide.md` (details). **Reference facts** about pinned OpenCode interfaces and sources go in `docs/opencode-sdk-contract.md`, and Beads artifact policy goes in `docs/beads-artifact-policy.md`. Neither restates product rules; link the spec requirement instead.
-- **Design rationale** lives in `openspec/changes/archive/`. **Historical evidence** lives in `docs/reviews/`, dated qualification/evaluation/acceptance records in `docs/`, and `docs/history/`. It is frozen: never edit it to sound current, and add new evidence as a new record. **Live execution status** (claims, progress, acceptance, closure) lives in Beads; do not duplicate mutable status in specs or guides. Dated acceptance records remain evidence.
+- **Design rationale** lives in `openspec/changes/archive/`. **Qualification evidence** for the current stable release is indexed in [compatibility evidence](docs/compatibility-evidence.md). Superseded reports stay in Git history; never rewrite old verdicts to sound current. **Live execution status** (claims, progress, acceptance, closure) lives in Beads; do not duplicate mutable status in specs or guides. Dated acceptance records remain evidence.
 - **Disagreements:** specs define intended behavior, not observed upstream facts or execution permission. Correct inaccurate explanatory prose within scope; never rewrite evidence or invent an API to match a spec. If code, SDK facts or test results conflict with the intended behavior, report the precise gap and stop the affected change for disposition. Do not silently change the accepted contract or infer dispatch, publication or activation authority from it.
 
 ## Code quality
@@ -101,6 +101,10 @@ If the user specifies a version number (e.g., "bump to 0.4.0") or bump type (maj
    - Add new version release link at the end of the reference links list
 3. **`README.md`** - Update version in the installation example JSON (also the options example in `docs/user-guide.md`)
 
+### Qualification evidence retention
+
+Before cutting the release, update [compatibility evidence](docs/compatibility-evidence.md) to list only the original validations needed for the stable release being prepared. Record exact tested configurations and exclusions; replace a receipt only when a newer validation covers the same claim. Keep receipts at immutable Git revisions, not as duplicate reports in the live `docs/` tree. Remove superseded drafts, reviews, and reports from the live tree and repair affected links and docs checks. Keep active runbooks, collector inputs, and actionable upgrade notes.
+
 ### Commit Convention
 
 Use this exact format:
@@ -110,7 +114,8 @@ Use this exact format:
 
 ### Checklist
 
-- [ ] All three files updated with consistent version
+- [ ] Version and installation examples agree
+- [ ] Current qualification evidence reconciled and superseded artifacts removed
 - [ ] CHANGELOG has actual changes listed (not empty)
 - [ ] CHANGELOG links point to correct versions
 - [ ] Single commit with all version bump changes

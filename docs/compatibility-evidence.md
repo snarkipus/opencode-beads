@@ -17,5 +17,15 @@ canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
 
+## Automated checks vs. live-host receipts
+
+- **Ordinary CI is pinned:** standard CI tests against the validated `bd` release (`beads.validated` in `package.json`) and the pinned development `@opencode/plugin` SDK.
+- **Scheduled upstream source gates** ([`beads-contract`](../.github/workflows/beads-contract.yml)):
+  - Exercises the real `bd` CLI contract against the latest stable Beads release.
+  - Installs the exact published SDK for the newest stable OpenCode V2+ release in a disposable snapshot and runs tests, typecheck, and packed-fixture smoke checks.
+  - Flags newer unreviewed releases for human review even if checks pass.
+  - Runs an independent Beads `main` source comparison as an informational check (changed and unchanged comparisons succeed; retrieval/comparison errors fail that job) without blocking releases or advancing baselines.
+- **Exact live-host receipts are distinct:** passing pinned CI or scheduled SDK/CLI gates does not establish live-host or model-backed qualification. Only exact live-host runs—recorded in the table above—provide native-host receipts.
+
 For a new run use the [native release probe](native-release-probe.md). For a
 released plugin pin for an older host, see the [user guide](user-guide.md#compatibility).

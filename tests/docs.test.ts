@@ -10,9 +10,7 @@ const compatibilityEvidence = await fs.readFile("docs/compatibility-evidence.md"
 const agentGuide = await fs.readFile("AGENTS.md", "utf8");
 const changelog = await fs.readFile("CHANGELOG.md", "utf8");
 const sdkContract = await fs.readFile("docs/opencode-sdk-contract.md", "utf8");
-const sdkHistory = await fs.readFile("docs/history/opencode-sdk-contract-ledger.md", "utf8");
 const artifactPolicy = await fs.readFile("docs/beads-artifact-policy.md", "utf8");
-const parity = await fs.readFile("docs/claude-code-parity.md", "utf8");
 const packageManifest = JSON.parse(await fs.readFile("package.json", "utf8")) as {
   name: string;
   version: string;
@@ -186,10 +184,7 @@ describe("documentation contracts", () => {
       expect(readme).toContain(required);
       expect(userGuide).toContain(required);
     }
-    for (const required of [
-      "| `bd setup claude` (Claude Code) | This plugin (OpenCode 2) |",
-      "`bd setup opencode --remove`",
-    ]) {
+    for (const required of ["**The plugin owns native OpenCode integration:**", "`bd setup opencode --remove`"]) {
       expect(userGuide).toContain(required);
     }
     for (const document of [readme, userGuide]) {
@@ -221,8 +216,9 @@ describe("documentation contracts", () => {
       "docs/user-guide.md",
       "docs/beads-artifact-policy.md",
       "docs/opencode-sdk-contract.md",
-      "docs/history/opencode-sdk-contract-ledger.md",
-      "docs/claude-code-parity.md",
+      "docs/compatibility-evidence.md",
+      "docs/diagnostics.md",
+      "docs/native-release-probe.md",
     ]) {
       const content = await fs.readFile(file, "utf8");
       const links = [...content.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)]
@@ -242,7 +238,7 @@ describe("documentation contracts", () => {
     }
   });
 
-  test("keeps the OpenCode reference current and the former ledger historical", () => {
+  test("keeps the OpenCode reference current", () => {
     expect(sdkContract).toContain("# OpenCode integration reference");
     expect(sdkContract).toMatch(/\*\*not a\s+behavioral contract\*\*/);
     expect(packageManifest.peerDependencies["@opencode/plugin"]).toBe(">=2.3.0 <2.4 || 2.4.1 || 2.4.2");
@@ -254,8 +250,6 @@ describe("documentation contracts", () => {
     expect(sdkContract).toContain("`<name>/server`, then `<name>`");
     expect(sdkContract).toContain("`session.compaction.ended`");
     expect(sdkContract).toContain("`ctx.session.context({ sessionID })`");
-    expect(sdkContract).toContain("[2.2.6 qualification](opencode-22-qualification-5rj2.md)");
-    expect(sdkContract).toContain("(history/opencode-sdk-contract-ledger.md)");
     expect(sdkContract).toContain(
       "(../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback)",
     );
@@ -263,18 +257,6 @@ describe("documentation contracts", () => {
       expect(sdkContract).not.toContain(stale);
     }
     expect(sdkContract).not.toContain("The 2.2.6 runtime candidate has not been qualified");
-
-    expect(sdkHistory).toContain("**Historical record — not current guidance.**");
-    expect(sdkHistory).toContain(
-      "https://github.com/snarkipus/opencode-beads/blob/a4936526103cfc9a0112110a70a518f01d16f2f4/docs/opencode-sdk-contract.md",
-    );
-    expect(sdkHistory).toContain("# OpenCode V2 Plugin Contract");
-    expect(sdkHistory).toContain("Exact OpenCode 2.2.6 qualification is parent-accepted");
-    expect(sdkHistory).toContain("072d9c29ef89fa2697109be072798e79cf4af622111266de40ef65e7950ac836");
-    expect(sdkHistory).toContain("[current qualification](../opencode-22-qualification-5rj2.md)");
-    expect(sdkHistory).toContain("**Historical 1.3.0 exited1 (59 checks passed, five fixture assertions failed)");
-    expect(sdkHistory).toContain("**Task 1.1 is not qualified:**");
-    expect(sdkHistory).toContain('Bun.spawn(["bd", "prime"]');
   });
 
   test("separates accepted base compatibility from the representative Terra qualification", () => {
@@ -311,11 +293,14 @@ describe("documentation contracts", () => {
     ]);
     expect(userGuide).toContain("repeated idle reports with outstanding work");
     expect(userGuide).toContain("cancellation during real bd execution");
-    expect(readme).toContain("### Upgrading to 2.2.0");
-    expect(readme).toContain(`### Upgrading to ${packageManifest.version}`);
+    expect(readme).toContain("[Upgrading](docs/user-guide.md#upgrading)");
+    expect(userGuide).toContain("### Upgrading to 2.2.0");
+    expect(userGuide).toContain(`### Upgrading to ${packageManifest.version}`);
     expect(userGuide).toContain("**Staying on OpenCode 2.2:** keep the released exact `2.1.0` pin");
-    expect(readme).toContain("Upgrade OpenCode before changing the plugin pin");
-    expect(readme).toContain("Existing exact 1.x and beta pins remain available");
+    expect(userGuide).toContain(
+      "If your host is outside the supported range, upgrade OpenCode before changing the plugin pin",
+    );
+    expect(userGuide).toContain("Existing exact 1.x and beta pins remain available");
     expect(readme).toContain("native conversation compaction on model A, switching to model B");
     expect(readme).toContain("upstream issue #57424");
     expect(readme).toContain("opencode-beads-o66");
@@ -337,24 +322,7 @@ describe("documentation contracts", () => {
     expect(artifactPolicy).toContain("REASSESS:");
   });
 
-  test("records Claude Code parity with live evidence and explicit divergences", () => {
-    expect(userGuide).toContain("[Claude Code parity matrix](claude-code-parity.md)");
-    expect(parity).toContain("validated on **OpenCode 2.0.26** with **bd 1.3.1**");
-    for (const source of ["`startup`", "`resume`", "`clear`", "`compact`"]) {
-      expect(parity).toContain(`\`SessionStart\` (${source})`);
-    }
-    for (const row of [
-      "Minimal `CLAUDE.md` pointer",
-      "`--stealth`",
-      "`--remove`",
-      "`--check`",
-      "Hook errors are visible",
-    ]) {
-      expect(parity).toContain(row);
-    }
-    for (const heading of ["## Beyond Claude Code", "## Deliberate divergences", "## Not exercised"]) {
-      expect(parity).toContain(heading);
-    }
+  test("documents retained legacy options", () => {
     for (const option of ["refreshAfterIdleMinutes", "stealth", "taskAgentSteps", "autoMigrate", "luna", "terra"]) {
       expect(userGuide).toContain(`| \`${option}\` |`);
     }

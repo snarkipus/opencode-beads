@@ -73,7 +73,7 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 - Change OpenCode admission to `>=2.3.0 <2.4`, dropping 2.2 support; retain released plugin 2.1.0 for OpenCode 2.2. Type against SDK 2.3.0.
 - Distinguish asynchronous subagent launch handles, later reports and accepted completion; use a neutral reconciliation cue without changing stop or permission behavior.
-- Accept bounded exact 2.3.0 native qualification. Repeated idle reports with outstanding work and cancellation during real `bd` execution remain deferred and unexecuted; see the [qualification record](docs/opencode-23-qualification-xwq.md).
+- Accept bounded exact 2.3.0 native qualification. Repeated idle reports with outstanding work and cancellation during real `bd` execution remain deferred and unexecuted; see the [qualification record](https://github.com/snarkipus/opencode-beads/blob/592177b194ac8d9d3a1d3c2a0cd2b5cd44d9c67c/docs/opencode-23-qualification-xwq.md).
 - Add independent OpenCode stable-release monitoring and metadata-only CI failure notifications; advancing the reviewed baseline remains a deliberate decision.
 - Retain the unresolved model-switch snapshot-recovery limitation `opencode-beads-o66`.
 
@@ -191,7 +191,7 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 - `stealth` plugin option runs `bd prime --stealth`, matching `bd setup claude --stealth`.
 - When `bd prime` fails or times out, the agent receives a short notice instead of silently missing context, as Beads' Codex hooks report refresh failures.
 - `refreshAfterIdleMinutes` plugin option (default 30): a session that resumes after that much inactivity gets fresh `bd prime`, matching Claude Code's `SessionStart` resume behavior.
-- Claude Code parity matrix (`docs/claude-code-parity.md`), validated on OpenCode 2.0.26 with bd 1.3.1.
+- [Claude Code parity matrix](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/claude-code-parity.md), validated on OpenCode 2.0.26 with bd 1.3.1.
 - bd contract check (`scripts/bd-contract.ts`): runs a real `bd` against the guard and the task-agent commands in CI (validated release) and daily against the latest stable Beads release via the `beads-contract` workflow, which also flags releases that have not been reviewed yet, and changes that would make the plugin redundant (for example `bd setup opencode` starting to install hooks or plugin files).
 
 ### Changed
