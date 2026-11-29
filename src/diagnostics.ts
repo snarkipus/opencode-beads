@@ -295,7 +295,7 @@ function assessRemote(
   locationWithheld: boolean,
   historyRequested: boolean,
   observedAt: string,
-): { rows: Row[]; findings: Finding[]; summary?: string } {
+): { row: Row; findings: Finding[]; requestedSummary?: string } {
   const localOnly = target?.state === "local-only";
   const targetAssessed = target?.state === "resolved" || localOnly;
   const missingTarget = locationWithheld ? "session location unconfirmed" : "native listing not performed";
@@ -320,19 +320,12 @@ function assessRemote(
 
   const historyValue = localOnly ? "Not applicable" : "Not checked";
   const historyUnavailable = "No qualified Beads history probe is available";
-  let historyReason = "The invocation did not request a remote history comparison.";
-  if (localOnly) historyReason = "This embedded store has no registered native remotes.";
+  let historyReason = "The local sync target check does not compare history.";
+  if (localOnly) historyReason = "There is no registered native remote to compare.";
   else if (historyRequested) historyReason = `${historyUnavailable}.`;
 
   return {
-    rows: [
-      ["Sync target", targetAssessed ? 0 : null, targetValue],
-      [
-        "Remote history",
-        null,
-        historyRequested && !localOnly ? `${historyValue} · ${historyUnavailable}` : historyValue,
-      ],
-    ],
+    row: ["Sync target", targetAssessed ? 0 : null, targetValue],
     findings: [
       {
         id: "sync-target",
@@ -355,7 +348,7 @@ function assessRemote(
         meaning: `Comparison was not attempted. ${historyReason} Source-Git freshness was not checked.`,
       },
     ],
-    summary: localOnly ? undefined : "Remote history not checked.",
+    requestedSummary: historyRequested ? `Remote history: ${historyValue}. ${historyReason}` : undefined,
   };
 }
 
@@ -426,17 +419,11 @@ function assessContext(
 function assessWitness(
   witness: BeadsHealthObservation["witness"] | undefined,
   observedAt: string,
-): { row: Row; finding?: Finding } {
+): { row: Row; finding?: Finding; action?: string } {
   const check = "Recorded bd version";
   if (!witness) return { row: [check, null, "not observed"] };
 
-  const describe = (
-    id: string,
-    classification: FindingClass,
-    observation: string,
-    meaning: string,
-    action?: string,
-  ): Finding => ({
+  const describe = (id: string, classification: FindingClass, observation: string, meaning: string): Finding => ({
     id,
     module: "beads",
     class: classification,
@@ -445,26 +432,26 @@ function assessWitness(
     observedAt,
     observation,
     meaning,
-    ...(action ? { action } : {}),
   });
   switch (witness.state) {
     case "differ":
       return {
-        row: [check, 1, `${witness.recorded} ≠ CLI ${witness.running}`],
+        row: [check, null, `${witness.recorded} ≠ CLI ${witness.running}`],
+        action:
+          "Review the [Beads upgrade guide](https://github.com/gastownhall/beads/blob/7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde/docs/getting-started/upgrading.md) for the recorded version difference.",
         finding: describe(
           "witness-differs",
-          "review-needed",
+          "note",
           `Recorded ${witness.recorded} differs from running ${witness.running}`,
           "This is not evidence of schema, reconciliation, hook freshness or maintenance completion.",
-          "Read-only review: consult https://github.com/gastownhall/beads/blob/7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde/docs/getting-started/upgrading.md and compare the recorded and running values again; no migration is inferred.",
         ),
       };
     case "match":
       return {
-        row: [check, 0, `${witness.recorded} = CLI`],
+        row: [check, null, `${witness.recorded} = CLI`],
         finding: describe(
           "witness-matches",
-          "ok",
+          "note",
           `Recorded ${witness.recorded} matches running ${witness.running}`,
           "A match does not establish schema or maintenance completion.",
         ),
@@ -770,19 +757,20 @@ function interpretHealthReport(snapshot: DiagnosticsSnapshot, time: string) {
   if (guardAssessment.summary) comments.push(guardAssessment.summary);
   if (guardAssessment.action) actions.push(guardAssessment.action);
   beadsRows.push(witness.row);
+  if (witness.action) actions.push(witness.action);
   beadsRows.push(hooks.row);
   if (hooks.action) {
     comments.push("Git hooks need attention.");
     actions.push(hooks.action);
   }
-  beadsRows.push(...remote.rows);
-  const summary = [comments[0], remote.summary].filter(Boolean).join(" ");
+  beadsRows.push(remote.row);
   return {
     findings,
     pluginRows,
     beadsRows,
     actions,
-    summary,
+    summary: comments[0],
+    requestedHistorySummary: remote.requestedSummary,
     identity,
     repoRoot: guard?.workspace?.repoRoot,
     overallStatus: worstStatus([...pluginRows, ...beadsRows]),
@@ -836,6 +824,7 @@ export function renderHealthReport(snapshot: DiagnosticsSnapshot, capturedAt: nu
     beadsRows,
     actions,
     summary,
+    requestedHistorySummary,
     identity,
     repoRoot,
     overallStatus,
@@ -851,6 +840,7 @@ export function renderHealthReport(snapshot: DiagnosticsSnapshot, capturedAt: nu
     "",
     `PATH: ${formatInlineCode(repoRoot ?? "not observed")}`,
     ...(summary ? ["", summary] : []),
+    ...(!details && requestedHistorySummary ? ["", requestedHistorySummary] : []),
     "",
     `**Plugin** ${formatHeadingStatus(pluginStatus)}`,
     "",
@@ -890,10 +880,11 @@ Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to requ
 | Write outcomes | Existing unresolved write evidence only (mismatch). Inspect actual operation/readback before any retry; this row is absent without a recorded gap. |
 | bd CLI | Native version observation: supported version, below minimum 1.3.1 or not found. Install/upgrade only in an authorized workflow; check bd version and a new session. |
 | Workspace | Config-only native context: Located, Not initialized, Probe failed, Withheld or not observed. Located identifies a directory, not database integrity. Review location/context evidence; onboarding is human-directed, never automatic repair. |
-| Recorded bd version | Bounded .local_version under resolved beads_dir: equals CLI, differs from CLI (mismatch), none, unreadable, unsupported, truncated or unavailable (neutral). Compare bd version and the recorded value; review native upgrade guidance for a difference. This is no schema or maintenance diagnosis. |
+| Recorded bd version | Neutral observation of bounded .local_version under resolved beads_dir: equals CLI, differs from CLI, none, unreadable, unsupported, truncated or unavailable. Review native upgrade guidance only for a difference. This is no schema or maintenance diagnosis. |
 | Git hooks | Native bd hooks list reports installation counts including shims. Missing/unreadable/unresolved optional hooks and empty/failed/withheld observations are neutral. Outdated and unrecognized installations are mismatches. Review hook identity, layout and customization before bd hooks install, which writes hooks and may change core.hooksPath. Verify with bd hooks list. This row covers installation only. |
 | Sync target | Native bd context --json and strict-readonly bd remote listing. Resolved means native origin is registered. Local-only means the native list is empty in a confirmed embedded store. Missing, failed or ambiguous evidence leaves the target Unknown. Review the evidence in details. Reachability remains unmeasured. |
-| Remote history | Not applicable for Local-only, otherwise Not checked. Both states are neutral. Exact remote selectors explain the unavailable history probe. Source-Git freshness remains unmeasured. |
+
+Remote history is omitted from the normal report. Details record it as Not applicable for Local-only, otherwise Not checked. Exact remote selectors explain why no comparison is made. Source-Git freshness remains unmeasured.
 
 Below the title and before the summary, DATE is the exact capture timestamp, VERSION the executing package name/version, and PATH the observed native repository root (cwd_repo_root), each in a separate paragraph. Missing root is explicitly not observed; no root is inferred from beads_dir or session cwd. The Beads directory remains in details. Details retains raw command inventory/clipping, hook entries, root marker counts, last-request counts/times, context provenance and finding explanations.
 

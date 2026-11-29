@@ -31,7 +31,9 @@ test("registered diagnostics reports an embedded store with no native remotes or
     const report = metadata.ocBeadsWorkflow.instructions;
     expect(report).toContain("| Git hooks | — | 0/1 installed · 1 missing/unreadable/unresolved |");
     expect(report).toContain("| Sync target | ✅ | Local-only |");
-    expect(report).toContain("| Remote history | — | Not applicable |");
+    expect(report).not.toContain("| Remote history |");
+    expect(report).toContain('"observation":"Not applicable"');
+    expect(report.match(/Source-Git freshness was not checked/g)).toHaveLength(1);
     expect(report).not.toContain("No qualified Beads history probe is available");
     expect(report).toContain("Git-origin adoption with consent");
     expect(report).toContain("Source-Git freshness was not checked");
@@ -144,7 +146,8 @@ test("registered diagnostics keeps incomplete or ambiguous native target evidenc
       };
       const report = ocBeadsWorkflow.instructions;
       expect(report).toContain(`| Sync target | — | Unknown · ${example.reason} |`);
-      expect(report).toContain("| Remote history | — | Not checked · No qualified Beads history probe is available |");
+      expect(report).not.toContain("| Remote history |");
+      expect(report.match(/No qualified Beads history probe is available/g)).toHaveLength(1);
       expect(report).toContain("Comparison was not attempted");
       expect(report).not.toMatch(/secret|Check failed|Unresolved|❌ Unhealthy/);
       expect(bd.mock.calls.slice(start).map(([, args]) => args)).toEqual([

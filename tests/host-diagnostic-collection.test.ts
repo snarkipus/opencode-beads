@@ -322,7 +322,12 @@ test("registered diagnostics handles exact selectors locally and replays capture
           [f.ctx.location.directory, ["--readonly", "dolt", "remote", "list", "--json", "--sandbox"]],
         ]);
         expect(framedReport).toContain("| Sync target | ✅ | Resolved · origin |");
-        expect(framedReport).toContain("| Remote history | — | Not checked");
+        expect(framedReport).not.toContain("| Remote history |");
+        if (selector === "details" || selector === "details remote") {
+          expect(framedReport!.match(/Source-Git freshness was not checked/g)).toHaveLength(1);
+        } else if (selector !== "remote") {
+          expect(framedReport).not.toMatch(/Remote history|Source-Git freshness/);
+        }
         expect(framedReport!.includes("No qualified Beads history probe is available")).toBe(
           selector === "remote" || selector === "details remote",
         );

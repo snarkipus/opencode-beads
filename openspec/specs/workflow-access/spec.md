@@ -477,7 +477,7 @@ Diagnostics SHALL render fixed compact Markdown Plugin / Beads tables and labele
 - **THEN** normal output distinguishes known integration failures as unhealthy, observed setup differences as mismatch and incomplete observations as neutral fields; explicit details retains producer, scope, observation time, meaning and limits
 - **AND** normal output has no default provisos or limits line; conditional short actions state useful effects and a check, while detailed explanations are available on request
 - **AND** section and overall severity use unhealthy > mismatch > healthy, neutral fields are visible but excluded from severity and heading counts, and no assessed checks remains neutral
-- **AND** header metadata places DATE, VERSION and PATH in separate rendered paragraphs immediately after the title and before the summary, without repeating them at the bottom; DATE uses exact capture time, VERSION the executing manifest name/version, and PATH observed native cwd_repo_root or explicit not observed, without inference, path stripping, slash appending or implicit cwd fallback; native beads_dir remains in details and observed host/CLI versions stay in their rows; unmeasured schema/maintenance rows and default persistence uncertainty are omitted while actual unresolved writes remain concise; Git hooks, Sync target and Remote history are the three remote-related rows, including neutral target/history observations
+- **AND** header metadata places DATE, VERSION and PATH in separate rendered paragraphs immediately after the title and before the summary, without repeating them at the bottom; DATE uses exact capture time, VERSION the executing manifest name/version, and PATH observed native cwd_repo_root or explicit not observed, without inference, path stripping, slash appending or implicit cwd fallback; native beads_dir remains in details and observed host/CLI versions stay in their rows; unmeasured schema/maintenance rows and default persistence uncertainty are omitted while actual unresolved writes remain concise; ordinary tables retain Git hooks and Sync target, but omit the Remote history row and routine remote-history caveat
 - **AND** success is limited to the observed check; neither a loaded version label nor an admitted version is evidence of unique build identity or fresh live qualification
 
 #### Scenario: Native hook report is available
@@ -498,13 +498,14 @@ Diagnostics SHALL render fixed compact Markdown Plugin / Beads tables and labele
 #### Scenario: CLI witness is inspected
 
 - **WHEN** a local CLI version witness is readable alongside an observed CLI version
-- **THEN** the Recorded bd version row shows the bounded recorded value; the value states equality or difference from the CLI without history inference; equality is healthy, difference is mismatch rather than unhealthy, and missing/unreadable/unsupported values remain neutral literal fields
-- **AND** neither equality nor difference establishes SQL schema, reconciliation, hook freshness or maintenance completion, produces migration advice, or affects context or typed-operation admission
+- **THEN** the Recorded bd version row shows the bounded recorded value; the value states equality or difference from the CLI without history inference; equality and difference are informational, and missing/unreadable/unsupported values remain neutral literal fields; none affects severity or heading counts
+- **AND** a difference points to native upgrade guidance, not sync or migration advice; neither result establishes SQL schema, reconciliation, hook freshness or maintenance completion or affects context or typed-operation admission
+- **AND** a genuinely unavailable or incompatible running CLI remains an unhealthy CLI finding under the unchanged admission rules
 
 #### Scenario: Remote or historical maintenance freshness is requested
 
 - **WHEN** diagnostics has only local evidence
-- **THEN** normal output shows Sync target from the available native evidence and Remote history as Not checked, or Not applicable only for established local-only operation; details identifies missing evidence and states source-Git freshness is not checked
+- **THEN** normal output shows Sync target from the available native evidence without a Remote history row or caveat; exact `details` explains once that local target evidence is not a fresh history comparison, distinguishing established Local-only (comparison not applicable) from other targets (comparison not checked), and does not imply source-Git freshness was checked
 - **AND** configured remote presence is a bounded hint without URL or credentials, never proof of effective resolution, connectivity or freshness; absent config fields and absent hooks establish neither local-only operation nor failure
 - **AND** ordinary collection uses strict-readonly native remote listing without sync-remote contact, fetch, pull, synchronization or a custom resolver
 - **AND** release-note maintenance applicability and completion remain unmeasured; details points to reviewable native release guidance rather than prescribing a sequential SQL migration chain
@@ -512,7 +513,7 @@ Diagnostics SHALL render fixed compact Markdown Plugin / Beads tables and labele
 #### Scenario: Normal and requested details are captured once
 
 - **WHEN** diagnostics is invoked normally or with an exact trimmed case-insensitive `details`, `help`, `remote` or `details remote` selector
-- **THEN** exact `details` captures bounded evidence with the compact tables; exact `help` selects a static self-contained reference before collection, file reads or registry probes; exact `remote` and `details remote` request a comparison with normal tables or bounded evidence respectively, but report Not checked when no qualified producer is available and Not applicable for established local-only; bare or other text selects local normal tables without full evidence JSON
+- **THEN** exact `details` captures bounded evidence with the compact tables; exact `help` selects a static self-contained reference before collection, file reads or registry probes; exact `remote` and `details remote` request a comparison with normal tables or bounded evidence respectively, but report Not checked when no qualified producer is available and Not applicable for established local-only; bare or other text selects local normal tables without full evidence JSON or a remote-history caveat
 - **AND** `details remote` evidence distinguishes a successful fresh Beads history comparison, an attempted failure and an unperformed comparison; it does not claim a completed comparison was not checked or imply that source-Git freshness was checked
 - **AND** exact free text, attachments/delivery, user overrides and the one-time v1 snapshot/replay path are preserved without recollection
 - **AND** static help explains markers, each row/source/state, useful remedies/checks and limits, links the repository diagnostics reference and preserves the ordinary subsequent prompt/prime lifecycle
@@ -530,7 +531,7 @@ Diagnostics SHALL render fixed compact Markdown Plugin / Beads tables and labele
 - **WHEN** the report contains target/history observations alongside plugin and local Beads observations
 - **THEN** Local-only and Resolved assess only the target check; In sync assesses only a fresh successful history comparison; Unknown, Not checked and Not applicable are neutral and excluded from severity
 - **AND** Unresolved, Local ahead, Remote ahead, Diverged and an actually attempted Check failed contribute mismatch, not an automatic unhealthy local-store or Plugin verdict
-- **AND** the existing worst-assessed-check roll-up is retained, with a concise summary saying Remote history not checked whenever applicable so a healthy heading cannot imply synchronization; no assessed checks remains neutral
+- **AND** the existing worst-assessed-check roll-up is retained, without an ordinary remote-history caveat; the health heading assesses only observed checks, not synchronization, and no assessed checks remains neutral
 - **AND** Local ahead is described as unpublished work, with short review/sync-under-separate-authority actions and no corruption claim, automatic sync, retry, repair or migration advice
 
 ### Requirement: Managed guidance and skill visibility
@@ -581,7 +582,7 @@ Diagnostics SHALL derive Local-only, Resolved or Unknown from native context and
 #### Scenario: Native listing establishes local-only operation
 
 - **WHEN** a complete successful native listing is empty in a confirmed embedded Dolt context
-- **THEN** Sync target is Local-only and Remote history is Not applicable
+- **THEN** Sync target is Local-only; `details` and explicit remote selectors distinguish history as Not applicable, not Not checked
 - **AND** details explains that native push may offer Git-origin adoption with consent; diagnostics never adopts a remote or promises permanent local-only operation
 
 #### Scenario: Target evidence is ambiguous or fails
@@ -599,7 +600,7 @@ Only exact explicit remote selectors SHALL trigger a qualified native exact-bran
 #### Scenario: No fresh comparison is performed
 
 - **WHEN** the target is Local-only, no remote selector was requested, the target/context is unknown, unresolved or unsupported, or no qualified native exact-branch operation is available before spawn
-- **THEN** Remote history is Not applicable for Local-only and otherwise Not checked with an unperformed/unsupported/withheld reason in details
+- **THEN** explicit remote selectors report Remote history as Not applicable for Local-only and otherwise Not checked, with the unperformed/unsupported/withheld reason in bounded evidence when requested; ordinary output omits the row and caveat, and exact `details` conveys the distinction and any local evidence limits in one explanation
 - **AND** without a qualified native operation there is no fetch; Beads 1.3.1 and 1.3.4 have no qualified history probe, and exact remote selectors explain this limitation
 - **AND** ordinary/details remains local without fetch; known proxied-server mode is unsupported rather than an attempted history failure
 - **AND** `remote please`, reversed tokens or other non-exact selector text does not trigger a remote operation
