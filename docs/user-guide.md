@@ -1,6 +1,6 @@
 # opencode-beads user guide
 
-User reference for `@snarkipus/opencode-beads` **2.4.1** on OpenCode V2 and
+User reference for `@snarkipus/opencode-beads` on OpenCode V2 and
 Code Mode, expanding on the [README](../README.md). Normative behavior is
 defined by the canonical specs listed in the [documentation index](README.md);
 this guide covers current operation first and preserves historical upgrade and

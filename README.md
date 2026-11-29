@@ -17,7 +17,7 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-Version **2.4.1** admits stable OpenCode 2.3.x and exact `2.4.1`/`2.4.2`, refusing to register outside this range.
+The plugin does not register on unsupported OpenCode versions.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
