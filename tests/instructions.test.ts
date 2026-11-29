@@ -37,35 +37,38 @@ describe("minimizeBeadsInstructions", () => {
   });
   test("collapses bd's full-profile and Codex blocks into one pointer", () => {
     const text = [USER_BEFORE, FULL_BLOCK, CODEX_BLOCK, USER_AFTER].join("\n\n");
-    const result = minimizeBeadsInstructions(text, text);
-    expect(result.replaced).toBe(2);
-    expect(result.text).toBe([USER_BEFORE, MINIMAL_BEADS_POINTER, "", USER_AFTER].join("\n\n"));
-    expect(result.text.match(/opencode-beads plugin/g)).toHaveLength(1);
-    expect(result.text).not.toContain("BEGIN BEADS");
+    expect(minimizeBeadsInstructions(text, text)).toEqual({
+      text: [USER_BEFORE, MINIMAL_BEADS_POINTER, "", USER_AFTER].join("\n\n"),
+      replaced: 2,
+    });
   });
 
   test("leaves minimal-profile blocks and text without bd blocks unchanged", () => {
     const minimal = [USER_BEFORE, MINIMAL_BLOCK, USER_AFTER].join("\n\n");
-    expect(minimizeBeadsInstructions(minimal)).toEqual({ text: minimal, replaced: 0 });
+    expect(minimizeBeadsInstructions(minimal, minimal)).toEqual({ text: minimal, replaced: 0 });
     expect(minimizeBeadsInstructions(USER_BEFORE)).toEqual({ text: USER_BEFORE, replaced: 0 });
   });
 
   test("never removes an unterminated block", () => {
     const unterminated = `${USER_BEFORE}\n\n<!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:x -->\ntruncated`;
-    expect(minimizeBeadsInstructions(unterminated)).toEqual({ text: unterminated, replaced: 0 });
+    expect(minimizeBeadsInstructions(unterminated, "truncated")).toEqual({ text: unterminated, replaced: 0 });
   });
 });
 
 describe("minimizeSystemParts", () => {
   test("rewrites only text parts that contain bd blocks", () => {
+    const systemText = "You are an AI agent running in OpenCode.";
     const parts = [
-      { type: "text", text: "You are an AI agent running in OpenCode." },
+      { type: "text", text: systemText },
       { type: "text", text: `Instructions from: /repo/AGENTS.md\n${FULL_BLOCK}` },
-      { type: "image" },
+      { type: "image", text: FULL_BLOCK },
     ];
     expect(minimizeSystemParts(parts, FULL_BLOCK)).toBe(1);
-    expect(parts[0]?.text).toBe("You are an AI agent running in OpenCode.");
-    expect(parts[1]?.text).toBe(`Instructions from: /repo/AGENTS.md\n${MINIMAL_BEADS_POINTER}`);
+    expect(parts).toEqual([
+      { type: "text", text: systemText },
+      { type: "text", text: `Instructions from: /repo/AGENTS.md\n${MINIMAL_BEADS_POINTER}` },
+      { type: "image", text: FULL_BLOCK },
+    ]);
   });
 });
 
