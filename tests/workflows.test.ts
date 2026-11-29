@@ -325,28 +325,6 @@ describe("packaged native workflows", () => {
     }
     expect(prompt).toHaveBeenCalledTimes(8);
   });
-  test("update admits compact visible text with a generalized instruction snapshot", async () => {
-    const prompt = mock(async (_input: unknown) => ({}) as Awaited<ReturnType<Plugin.Context["session"]["prompt"]>>);
-    const update = createBeadsCommands({ prompt }, async () => "DIAGNOSTICS").find(
-      (c) => c.name === "oc-beads:update",
-    )!;
-    await update.execute({
-      sessionID: "s1",
-      delivery: "steer",
-      prompt: { text: "fixture-1 append a note" },
-    } as CommandInvocation);
-    const sent = prompt.mock.calls[0]![0] as {
-      text: string;
-      metadata?: { ocBeadsWorkflow?: { version: number; instructions: string } };
-    };
-    expect(sent.text).toBe("/oc-beads:update fixture-1 append a note");
-    expect(sent.metadata?.ocBeadsWorkflow?.version).toBe(1);
-    expect(sent.metadata?.ocBeadsWorkflow?.instructions).toStartWith(
-      `Invoked command: /oc-beads:update\nRequested outcome: ${WORKFLOWS.update[0]}\n`,
-    );
-    expect(prompt).toHaveBeenCalledTimes(1);
-  });
-
   test("all 29 workflows admit exactly one compact prompt with exact native inputs and installed instructions", async () => {
     const prompt = mock(async (_input: unknown) => ({}) as Awaited<ReturnType<Plugin.Context["session"]["prompt"]>>);
     const diagnostics = mock(async () => "DIAGNOSTICS");
