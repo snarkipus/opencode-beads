@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -25,19 +26,32 @@ afterEach(async () => {
   );
 });
 
-async function metadataFixture(): Promise<string> {
-  const directory = await fs.mkdtemp(join(tmpdir(), "opencode-beads-release-metadata-"));
+async function scratch(label: string) {
+  const directory = await fs.mkdtemp(join(tmpdir(), `opencode-beads-${label}-`));
   temporaryDirectories.push(directory);
-  await fs.writeFile(join(directory, "package.json"), JSON.stringify({ name: "@scope/package", version: "1.2.3" }));
-  await fs.writeFile(join(directory, "CHANGELOG.md"), "## [1.2.3]\n");
-  await fs.writeFile(join(directory, "README.md"), "bunx @scope/package@1.2.3 init\n");
   return directory;
 }
 
-async function runSmoke(args: string[], env = process.env) {
-  const child = Bun.spawn([process.execPath, "scripts/packaging/test-package.ts", ...args], {
-    cwd: projectDirectory,
-    env,
+async function metadataFixture(version = "1.2.3"): Promise<string> {
+  const directory = await scratch("release-metadata");
+  await fs.writeFile(join(directory, "package.json"), JSON.stringify({ name: "@scope/package", version }));
+  await fs.writeFile(join(directory, "CHANGELOG.md"), `## [${version}]\n`);
+  await fs.writeFile(join(directory, "README.md"), `bunx @scope/package@${version} init\n`);
+  return directory;
+}
+
+function tempEnv(directory: string) {
+  return { TMPDIR: directory, TEMP: directory, TMP: directory };
+}
+
+async function run(command: string[], cwd: string, env: Record<string, string> = {}) {
+  const child = Bun.spawn(command, {
+    cwd,
+    env: {
+      PATH: process.env.PATH,
+      SystemRoot: process.env.SystemRoot,
+      ...env,
+    },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -49,7 +63,16 @@ async function runSmoke(args: string[], env = process.env) {
   return { stdout, stderr, code };
 }
 
-describe("rejects malformed smoke options before allocating scratch", () => {
+function runPackagingScript(script: "release" | "test-package", args: string[], cwd: string, temp: string) {
+  // These rejection paths should never need an installer or any other external command.
+  return run(
+    [process.execPath, "--no-env-file", join(projectDirectory, `scripts/packaging/${script}.ts`), ...args],
+    cwd,
+    { ...tempEnv(temp), PATH: temp },
+  );
+}
+
+describe("malformed smoke CLI options", () => {
   const digest = "a".repeat(64);
   for (const [name, args, error] of [
     ["archive without digest", ["--archive", "package.tgz"], /provided together/],
@@ -64,14 +87,12 @@ describe("rejects malformed smoke options before allocating scratch", () => {
     ["positional argument", ["package.tgz"], /unexpected|positional/i],
   ] as const) {
     test(name, async () => {
-      const root = await fs.mkdtemp(join(tmpdir(), "opencode-beads-smoke-options-"));
-      temporaryDirectories.push(root);
-      const missing = join(root, "missing");
-      const env = { ...process.env, TMPDIR: missing, TEMP: missing, TMP: missing };
-      const result = await runSmoke([...args], env);
+      // Bun may create its own "bun" directory before the script starts.
+      const root = await scratch("smoke-options");
+      const result = await runPackagingScript("test-package", [...args], root, root);
       expect(result.code).toBe(1);
       expect(result.stderr).toMatch(error);
-      expect(await fs.readdir(root)).toEqual([]);
+      expect((await fs.readdir(root)).filter((entry) => entry !== "bun")).toEqual([]);
     });
   }
 });
@@ -107,47 +128,32 @@ describe("release artifact identity", () => {
     await expect(validateReleaseMetadata(directory, "v1.2.3", { distTag: "next", prerelease: true })).rejects.toThrow(
       "channel",
     );
-    await fs.writeFile(
-      join(directory, "package.json"),
-      JSON.stringify({ name: "@scope/package", version: "1.1.0-beta.1" }),
-    );
-    await fs.writeFile(join(directory, "CHANGELOG.md"), "## [1.1.0-beta.1]\n");
-    await fs.writeFile(join(directory, "README.md"), "install @scope/package@1.1.0-beta.1 or @scope/package@next\n");
+    const beta = await metadataFixture("1.1.0-beta.1");
+    await fs.appendFile(join(beta, "README.md"), "or install @scope/package@next\n");
     await expect(
-      validateReleaseMetadata(directory, "v1.1.0-beta.1", { distTag: "next", prerelease: true }),
+      validateReleaseMetadata(beta, "v1.1.0-beta.1", { distTag: "next", prerelease: true }),
     ).resolves.toMatchObject({ version: "1.1.0-beta.1" });
     for (const metadata of [
       { distTag: "latest", prerelease: true },
       { distTag: "next", prerelease: false },
     ]) {
-      await expect(validateReleaseMetadata(directory, "v1.1.0-beta.1", metadata)).rejects.toThrow("channel");
+      await expect(validateReleaseMetadata(beta, "v1.1.0-beta.1", metadata)).rejects.toThrow("channel");
     }
-    await fs.writeFile(
-      join(directory, "package.json"),
-      JSON.stringify({ name: "@scope/package", version: "1.1.0-rc.1" }),
-    );
-    await expect(validateReleaseMetadata(directory, "v1.1.0-rc.1")).rejects.toThrow("Unsupported release channel");
+    const rc = await metadataFixture("1.1.0-rc.1");
+    await expect(validateReleaseMetadata(rc, "v1.1.0-rc.1")).rejects.toThrow("Unsupported release channel");
   });
 
-  test("CLI refuses missing or ambiguous prerelease flags before producing an archive", async () => {
+  test("prepare CLI refuses missing, invalid, or conflicting prerelease flags before producing an archive", async () => {
     const directory = await metadataFixture();
     for (const flag of [[], ["--prerelease", "yes"], ["--prerelease", "true"]]) {
-      const child = Bun.spawn(
-        [
-          process.execPath,
-          join(projectDirectory, "scripts/packaging/release.ts"),
-          "prepare",
-          "--tag",
-          "v1.2.3",
-          "--output",
-          "out",
-          ...flag,
-        ],
-        { cwd: directory, stdout: "pipe", stderr: "pipe" },
+      const result = await runPackagingScript(
+        "release",
+        ["prepare", "--tag", "v1.2.3", "--output", "out", ...flag],
+        directory,
+        directory,
       );
-      const error = await new Response(child.stderr).text();
-      expect(await child.exited).toBe(1);
-      expect(error).toMatch(/prerelease|channel/);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toMatch(/prerelease|channel/);
       expect(await fs.exists(join(directory, "out"))).toBeFalse();
     }
   });
@@ -171,12 +177,11 @@ describe("release artifact identity", () => {
     await expect(validateReleaseMetadata(modifiedRemoval, "v1.2.3")).rejects.toThrow("references @scope/package@0.8.0");
   });
 
-  test("builds, inspects, and verifies one immutable publication archive", async () => {
-    const root = await fs.mkdtemp(join(tmpdir(), "opencode-beads-release-"));
-    temporaryDirectories.push(root);
+  test("checks the local or supplied archive digest, inventory, and npm pack report", async () => {
+    const root = await scratch("release");
     const capstoneArchive = process.env.CAPSTONE_ARCHIVE;
     const capstoneSha256 = process.env.CAPSTONE_SHA256;
-    if ((capstoneArchive === undefined) !== (capstoneSha256 === undefined)) {
+    if ((capstoneArchive !== undefined || capstoneSha256 !== undefined) && (!capstoneArchive || !capstoneSha256)) {
       throw new Error("CAPSTONE_ARCHIVE and CAPSTONE_SHA256 must be provided together");
     }
     const prepared =
@@ -184,7 +189,7 @@ describe("release artifact identity", () => {
         ? await verifyReleaseArchive(projectDirectory, capstoneArchive, capstoneSha256)
         : await prepareReleaseArchive(projectDirectory, `v${packageManifest.version}`, join(root, "out"));
     const archiveName = `${packageManifest.name.slice(1).replace("/", "-")}-${packageManifest.version}.tgz`;
-    expect(prepared.path.endsWith(archiveName)).toBeTrue();
+    expect(basename(prepared.path)).toBe(archiveName);
     expect(prepared.sha256).toMatch(/^[a-f0-9]{64}$/);
 
     await expect(verifyReleaseArchive(projectDirectory, prepared.path, prepared.sha256)).resolves.toEqual(prepared);
@@ -198,25 +203,38 @@ describe("release artifact identity", () => {
 
     const smokeScratch = join(root, "smoke-scratch");
     await fs.mkdir(smokeScratch);
-    const smokeEnv = { ...process.env, TMPDIR: smokeScratch };
-    const rejectedSmoke = await runSmoke(["--archive", changed, "--sha256", prepared.sha256], smokeEnv);
+    const rejectedSmoke = await runPackagingScript(
+      "test-package",
+      ["--archive", changed, "--sha256", prepared.sha256],
+      smokeScratch,
+      smokeScratch,
+    );
     expect(rejectedSmoke.code).toBe(1);
     expect(rejectedSmoke.stderr).toContain("Provided archive checksum differs");
-    expect(await fs.readdir(smokeScratch)).not.toContainEqual(expect.stringMatching(/^opencode-beads-package-/));
+    expect((await fs.readdir(smokeScratch)).filter((entry) => entry !== "bun")).toEqual([]);
 
-    const npmRehearsalDirectory = join(root, "npm-pack-rehearsal");
-    await fs.mkdir(npmRehearsalDirectory);
-    const npmPack = Bun.spawn(["npm", "pack", prepared.path, "--dry-run", "--json", "--ignore-scripts"], {
-      cwd: npmRehearsalDirectory,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [npmPackOutput, npmPackError, npmPackExit] = await Promise.all([
-      new Response(npmPack.stdout).text(),
-      new Response(npmPack.stderr).text(),
-      npmPack.exited,
-    ]);
-    expect(npmPackExit, npmPackError).toBe(0);
+    const npmDirectory = join(root, "npm-pack-rehearsal");
+    await fs.mkdir(npmDirectory);
+    const npmPack = await run(
+      [
+        "npm",
+        "pack",
+        prepared.path,
+        "--dry-run",
+        "--json",
+        "--ignore-scripts",
+        "--offline",
+        "--cache",
+        join(npmDirectory, "cache"),
+        "--userconfig",
+        join(npmDirectory, "user.npmrc"),
+        "--globalconfig",
+        join(npmDirectory, "global.npmrc"),
+      ],
+      npmDirectory,
+      tempEnv(npmDirectory),
+    );
+    expect(npmPack.code, npmPack.stderr).toBe(0);
     type NpmPackReport = {
       id: string;
       name: string;
@@ -226,7 +244,7 @@ describe("release artifact identity", () => {
       files: Array<{ path: string }>;
     };
     // npm <= 11 prints an array of reports; npm 12 prints an object keyed by package name.
-    const npmPackJson = JSON.parse(npmPackOutput) as NpmPackReport[] | Record<string, NpmPackReport>;
+    const npmPackJson = JSON.parse(npmPack.stdout) as NpmPackReport[] | Record<string, NpmPackReport>;
     const npmReports = Array.isArray(npmPackJson) ? npmPackJson : Object.values(npmPackJson);
     expect(npmReports).toHaveLength(1);
     const npmReport = npmReports[0];
@@ -235,27 +253,18 @@ describe("release artifact identity", () => {
     expect(npmReport?.version).toBe(packageManifest.version);
     expect(npmReport?.filename).toBe(basename(prepared.path));
 
-    const tar = Bun.spawn(["tar", "-tzf", prepared.path], {
-      cwd: projectDirectory,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [tarOutput, tarError, tarExit] = await Promise.all([
-      new Response(tar.stdout).text(),
-      new Response(tar.stderr).text(),
-      tar.exited,
-    ]);
-    expect(tarExit, tarError).toBe(0);
-    const archiveEntryCount = tarOutput
+    const tar = await run(["tar", "-tzf", prepared.path], projectDirectory);
+    expect(tar.code, tar.stderr).toBe(0);
+    const archiveFiles = tar.stdout
       .split(/\r?\n/)
-      .filter((entry) => entry.startsWith("package/") && !entry.endsWith("/")).length;
-    expect(npmReport?.entryCount).toBe(archiveEntryCount);
-    expect(npmReport?.files).toHaveLength(archiveEntryCount);
+      .filter((entry) => entry.startsWith("package/") && !entry.endsWith("/"))
+      .map((entry) => entry.slice("package/".length));
+    expect(npmReport?.entryCount).toBe(archiveFiles.length);
+    expect(npmReport?.files.map(({ path }) => path).sort()).toEqual(archiveFiles.sort());
   }, 30_000);
 
   test("rejects malformed archive inventory", async () => {
-    const root = await fs.mkdtemp(join(tmpdir(), "opencode-beads-release-malformed-"));
-    temporaryDirectories.push(root);
+    const root = await scratch("release-malformed");
     const packageDirectory = join(root, "package");
     await fs.mkdir(packageDirectory);
     await fs.writeFile(
@@ -263,91 +272,204 @@ describe("release artifact identity", () => {
       JSON.stringify({ name: "@snarkipus/opencode-beads", version: "0.7.0" }),
     );
     const archive = join(root, "malformed.tgz");
-    const tar = Bun.spawn(["tar", "-czf", archive, "package"], { cwd: root });
-    expect(await tar.exited).toBe(0);
+    const tar = await run(["tar", "-czf", archive, "package"], root);
+    expect(tar.code, tar.stderr).toBe(0);
 
     await expect(inspectReleaseArchive(projectDirectory, archive)).rejects.toThrow("Release archive inventory differs");
   });
+});
 
-  test("routes every release consumer through the prepared archive output", async () => {
-    const workflow = (await fs.readFile(join(projectDirectory, ".github/workflows/release.yml"), "utf8")).replaceAll(
-      "\r\n",
-      "\n",
-    );
-    expect(workflow.match(/steps\.package\.outputs\.archive/g)).toHaveLength(4);
-    const steps = workflow.split(/^      - name: /m);
-    const prepare = steps.findIndex((step) => step.startsWith("Validate and build release archive\n"));
-    const smoke = steps.findIndex((step) => step.startsWith("Test prepared release archive\n"));
-    expect(prepare).toBeGreaterThan(-1);
-    expect(smoke).toBe(prepare + 1);
-    for (const name of ["Generate artifact attestation", "Upload release assets to GitHub", "Publish to npm"]) {
-      expect(steps.findIndex((step) => step.startsWith(`${name}\n`))).toBeGreaterThan(smoke);
+type WorkflowStep = {
+  id?: string;
+  uses?: string;
+  run?: string;
+  shell?: string;
+  if?: string;
+  "continue-on-error"?: boolean;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
+};
+
+type Workflow = {
+  on: Record<string, unknown>;
+  permissions?: Record<string, string>;
+  jobs: Record<
+    string,
+    {
+      permissions?: Record<string, string>;
+      defaults?: { run?: { shell?: string } };
+      steps: WorkflowStep[];
     }
-    expect(steps[smoke]).toContain("ARCHIVE: ${{ steps.package.outputs.archive }}");
-    expect(steps[smoke]).toContain("ARCHIVE_SHA256: ${{ steps.package.outputs.sha256 }}");
-    expect(steps[smoke]).toContain(
-      'run: bun scripts/packaging/test-package.ts --archive "$ARCHIVE" --sha256 "$ARCHIVE_SHA256"',
+  >;
+  defaults?: { run?: { shell?: string } };
+};
+
+async function readWorkflow(name: string) {
+  return Bun.YAML.parse(await fs.readFile(join(projectDirectory, ".github/workflows", name), "utf8")) as Workflow;
+}
+
+function shellLines(step: WorkflowStep) {
+  return (step.run ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
+}
+
+function findStep(steps: WorkflowStep[], description: string, matches: (step: WorkflowStep) => boolean) {
+  const found = steps.filter(matches);
+  expect(found, description).toHaveLength(1);
+  assert(found[0], description);
+  return found[0];
+}
+
+// Inspect YAML bindings and local command text without running Actions or workflow shell blocks.
+describe("static workflow wiring", () => {
+  test("binds the prepared archive to smoke, attestation, upload, and guarded npm publication", async () => {
+    const workflow = await readWorkflow("release.yml");
+    const job = workflow.jobs.publish;
+    assert(job, "Expected the release publish job");
+    const { steps } = job;
+    const prepare = findStep(steps, "archive producer", (step) => step.id === "package");
+    const smoke = findStep(steps, "prepared archive smoke check", (step) => /test-package\.ts/.test(step.run ?? ""));
+    const attest = findStep(
+      steps,
+      "artifact attestation",
+      (step) => step.uses?.startsWith("actions/attest-build-provenance@") === true,
     );
-    expect(workflow.match(/test-package\.ts/g)).toHaveLength(1);
-    expect(workflow).toContain("ARCHIVE: ${{ steps.package.outputs.archive }}");
-    expect(workflow).toContain('node-version: "24"');
-    expect(workflow).toContain('registry-url: "https://registry.npmjs.org"');
-    expect(workflow).toContain("package-manager-cache: false");
-    expect(workflow).toContain("npm install --global npm@11.10.1");
-    // Publishing authenticates through npm trusted publishing (OIDC); no token secret.
-    expect(workflow).toContain("id-token: write");
-    expect(workflow).not.toContain("NPM_TOKEN");
-    expect(workflow).not.toContain("NODE_AUTH_TOKEN");
-    expect(workflow).toContain('npm publish "$ARCHIVE" --access public --tag "$DIST_TAG"');
-    expect(workflow).toContain("DIST_TAG: ${{ steps.package.outputs.dist_tag }}");
-    expect(workflow).toContain("RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}");
-    expect(workflow).toContain('--prerelease "$RELEASE_PRERELEASE"');
-    expect(workflow).not.toMatch(/npm publish\s*(?:\n|$)/);
+    const upload = findStep(steps, "release upload", (step) =>
+      shellLines(step).some((line) => line.startsWith("gh release upload ")),
+    );
+    const publish = findStep(steps, "npm publication", (step) =>
+      shellLines(step).some((line) => /^npm publish\b/.test(line)),
+    );
+
+    const archive = "${{ steps.package.outputs.archive }}";
+    const digest = "${{ steps.package.outputs.sha256 }}";
+    const release = {
+      RELEASE_TAG: "${{ github.event.release.tag_name }}",
+      RELEASE_PRERELEASE: "${{ github.event.release.prerelease }}",
+    };
+    expect(prepare.env).toMatchObject(release);
+    expect(shellLines(prepare)).toEqual([
+      'bun scripts/packaging/release.ts prepare --tag "$RELEASE_TAG" --prerelease "$RELEASE_PRERELEASE" --output release-artifacts',
+    ]);
+    expect(smoke.env).toMatchObject({ ARCHIVE: archive, ARCHIVE_SHA256: digest });
+    expect(shellLines(smoke)).toEqual([
+      'bun scripts/packaging/test-package.ts --archive "$ARCHIVE" --sha256 "$ARCHIVE_SHA256"',
+    ]);
+    expect(steps.indexOf(smoke)).toBeGreaterThan(steps.indexOf(prepare));
+    for (const consumer of [attest, upload, publish]) {
+      expect(steps.indexOf(consumer)).toBeGreaterThan(steps.indexOf(smoke));
+    }
+    for (const step of [prepare, smoke, attest, upload, publish]) {
+      expect(step.if).toBeUndefined();
+      expect(step["continue-on-error"] ?? false).toBe(false);
+    }
+    expect(attest.with).toMatchObject({ "subject-path": archive });
+    expect(upload.env).toMatchObject({ ARCHIVE: archive, RELEASE_TAG: release.RELEASE_TAG });
+    expect(shellLines(upload)).toEqual(['gh release upload "$RELEASE_TAG" "$ARCHIVE"']);
+    expect(publish.env).toMatchObject({
+      ...release,
+      ARCHIVE: archive,
+      ARCHIVE_SHA256: digest,
+      DIST_TAG: "${{ steps.package.outputs.dist_tag }}",
+    });
+    expect(shellLines(publish)).toEqual([
+      'bun scripts/packaging/release.ts verify --archive "$ARCHIVE" --sha256 "$ARCHIVE_SHA256" --tag "$RELEASE_TAG" --dist-tag "$DIST_TAG" --prerelease "$RELEASE_PRERELEASE"',
+      'npm publish "$ARCHIVE" --access public --tag "$DIST_TAG"',
+    ]);
+    // These Actions shells fail the step if the verification command exits nonzero.
+    const publishShell = publish.shell ?? job.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
+    expect(publishShell ?? "bash").toMatch(/^(bash|sh)$/);
   });
 
-  test("keeps source comparison independent and reports even unavailable collection", async () => {
-    const workflow = await fs.readFile(join(projectDirectory, ".github/workflows/beads-contract.yml"), "utf8");
-    expect(workflow).toContain("schedule:");
-    expect(workflow).toContain("workflow_dispatch:");
-    expect(
-      workflow.match(/^  [a-z-]+:$/gm)?.filter((line) => line === "  contract:" || line === "  source-comparison:"),
-    ).toHaveLength(2);
-    expect(workflow).not.toMatch(/\bneeds:|continue-on-error:|(?:issues|checks):\s*write/);
-    const source = workflow.split("  source-comparison:")[1]!;
-    expect(source).toContain("bun scripts/check-beads-integration.ts");
-    expect(source).toContain('exit "$status"');
-    expect(source).toContain("if: ${{ always() }}");
-    expect(source).toContain('>> "$GITHUB_STEP_SUMMARY"');
-    expect(source).not.toMatch(/install-bd|test:bd-contract|::(?:error|warning)::/);
-    expect(workflow).toContain("Require review of new Beads releases");
+  test("configures trusted publishing in the release job", async () => {
+    const workflow = await readWorkflow("release.yml");
+    const job = workflow.jobs.publish;
+    assert(job, "Expected the release publish job");
+    const node = findStep(job.steps, "Node setup", (step) => step.uses?.startsWith("actions/setup-node@") === true);
+    const bun = findStep(job.steps, "Bun setup", (step) => step.uses?.startsWith("oven-sh/setup-bun@") === true);
+    const npm = findStep(job.steps, "npm installation", (step) =>
+      shellLines(step).some((line) => line.startsWith("npm install --global npm@")),
+    );
+    const publish = findStep(job.steps, "npm publication", (step) =>
+      shellLines(step).some((line) => /^npm publish\b/.test(line)),
+    );
+    expect(node.with).toMatchObject({
+      "node-version": "24",
+      "registry-url": "https://registry.npmjs.org",
+      "package-manager-cache": false,
+    });
+    expect(bun.with?.["no-cache"]).toBe(true);
+    expect(npm.run).toMatch(/^npm install --global npm@11\.10\.1(?:\s+#.*)?\s*$/);
+    expect(job.steps.indexOf(node)).toBeLessThan(job.steps.indexOf(npm));
+    expect(job.steps.indexOf(npm)).toBeLessThan(job.steps.indexOf(publish));
+    expect((job.permissions ?? workflow.permissions)?.["id-token"]).toBe("write");
+    expect(JSON.stringify(workflow)).not.toMatch(/\b(?:NPM_TOKEN|NODE_AUTH_TOKEN)\b/);
+  });
+
+  test("keeps the source comparison independent and wires its summary to run after failure", async () => {
+    const workflow = await readWorkflow("beads-contract.yml");
+    expect(workflow.on).toHaveProperty("schedule");
+    expect(workflow.on).toHaveProperty("workflow_dispatch");
+    const { contract, "source-comparison": source } = workflow.jobs;
+    assert(contract && source, "Expected separate CLI contract and source comparison jobs");
+    expect(JSON.stringify(workflow)).not.toMatch(/"(?:needs|continue-on-error)":|"(?:issues|checks)":"write"/);
+    expect(workflow.permissions?.contents).toBe("read");
+    expect(contract.steps.some((step) => step.run?.includes("./scripts/install-bd.sh"))).toBeTrue();
+    expect(contract.steps).toContainEqual(expect.objectContaining({ name: "Require review of new Beads releases" }));
+
+    const collect = findStep(source.steps, "source collector", (step) =>
+      shellLines(step).some((line) => line.startsWith("bun scripts/check-beads-integration.ts ")),
+    );
+    const summary = findStep(source.steps, "source summary", (step) =>
+      shellLines(step).some((line) => line.includes('>> "$GITHUB_STEP_SUMMARY"')),
+    );
+    expect(collect.if).toBeUndefined();
+    expect(shellLines(collect)).toEqual([
+      "status=0",
+      'bun scripts/check-beads-integration.ts > "$RUNNER_TEMP/beads-source.json" || status=$?',
+      `printf '%s\\n' "$status" > "$RUNNER_TEMP/beads-source.exit"`,
+      'exit "$status"',
+    ]);
+    expect(source.steps.indexOf(summary)).toBeGreaterThan(source.steps.indexOf(collect));
+    const condition = summary.if?.trim().replace(/^\$\{\{\s*|\s*\}\}$/g, "");
+    expect(condition).toMatch(/^always\s*\(\s*\)$/);
+    expect(summary.run).toContain("Comparison unavailable: collector did not finish.");
+    expect(source.steps.map((step) => step.run ?? "").join("\n")).not.toMatch(
+      /install-bd|test:bd-contract|::(?:error|warning)::/,
+    );
     for (const name of ["ci.yml", "release.yml"]) {
-      const product = await fs.readFile(join(projectDirectory, ".github/workflows", name), "utf8");
-      expect(product).not.toContain("source-comparison");
-      expect(product).not.toContain("beads-contract.yml");
+      expect(JSON.stringify(await readWorkflow(name))).not.toMatch(/source-comparison|beads-contract\.yml/);
     }
   });
 
-  test("hardens workflow dependencies, credentials, caching, and update cooldowns", async () => {
-    const workflowNames = ["ci.yml", "release.yml", "beads-contract.yml"];
-    const workflows = await Promise.all(
-      workflowNames.map((name) => fs.readFile(join(projectDirectory, ".github/workflows", name), "utf8")),
-    );
-    for (const [index, workflow] of workflows.entries()) {
-      expect(
-        [...workflow.matchAll(/uses:\s+[^\s@]+@([^\s#]+)/g)].every((match) => /^[a-f0-9]{40}$/.test(match[1] ?? "")),
-        workflowNames[index],
-      ).toBeTrue();
-      expect(workflow).toContain("persist-credentials: false");
+  test("pins workflow actions and disables credential persistence at checkout", async () => {
+    for (const name of ["ci.yml", "release.yml", "beads-contract.yml"]) {
+      const workflow = await readWorkflow(name);
+      const actions = Object.values(workflow.jobs).flatMap(({ steps }) => steps.filter((step) => step.uses));
+      const checkouts = actions.filter((step) => step.uses?.startsWith("actions/checkout@"));
+      expect(checkouts.length, name).toBeGreaterThan(0);
+      for (const action of actions) {
+        expect(action.uses, name).toMatch(/@\b[a-f0-9]{40}$/);
+      }
+      for (const checkout of checkouts) {
+        expect(checkout.with?.["persist-credentials"], name).toBe(false);
+      }
     }
-    expect(workflows[0]).toContain("zizmorcore/zizmor-action@");
-    expect(workflows[1]).toContain("no-cache: true");
-    expect(workflows[2]).toMatch(/permissions:\r?\n  contents: read/);
-    expect(workflows[2]).toContain("./scripts/install-bd.sh");
-    expect(workflows[0]).toContain("bun run test:bd-contract");
-    // The upstream sync workflow (and its push credentials) was retired with vendoring.
+    const ci = await readWorkflow("ci.yml");
+    expect(ci.jobs.zizmor?.steps.some((step) => step.uses?.startsWith("zizmorcore/zizmor-action@"))).toBeTrue();
+    expect(ci.jobs.test?.steps.some((step) => shellLines(step).includes("bun run test:bd-contract"))).toBeTrue();
     expect(await fs.exists(join(projectDirectory, ".github/workflows/sync-beads.yml"))).toBeFalse();
+  });
 
-    const dependabot = await fs.readFile(join(projectDirectory, ".github/dependabot.yml"), "utf8");
-    expect(dependabot.match(/default-days: 7/g)).toHaveLength(2);
+  test("applies the update cooldown to npm and GitHub Actions", async () => {
+    const source = await fs.readFile(join(projectDirectory, ".github/dependabot.yml"), "utf8");
+    const config = Bun.YAML.parse(source) as { updates: Array<Record<string, unknown>> };
+    for (const ecosystem of ["npm", "github-actions"]) {
+      const updates = config.updates.filter((entry) => entry["package-ecosystem"] === ecosystem);
+      expect(updates).toHaveLength(1);
+      expect(updates[0]?.cooldown).toMatchObject({ "default-days": 7 });
+    }
   });
 });
