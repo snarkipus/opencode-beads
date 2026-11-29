@@ -4,7 +4,7 @@ Use this checklist when the owner requests a release. Preparing or merging the v
 
 ## Determining the Version
 
-If the user specifies a version number (e.g., "bump to 0.4.0") or bump type (major/minor/patch), use that. Otherwise:
+If the owner specifies a version number (e.g., "bump to 0.4.0") or bump type (major/minor/patch), use that. Otherwise:
 
 1. Find the current version in `package.json`
 2. Fetch tags from remote: `git fetch origin --tags`
@@ -44,4 +44,4 @@ Use this exact format:
 - [ ] CHANGELOG has actual changes listed (not empty)
 - [ ] CHANGELOG links point to correct versions
 - [ ] Single commit with all version bump changes
-- [ ] User will cut the GitHub release after merge
+- [ ] The owner cuts the GitHub release after merge

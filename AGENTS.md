@@ -25,7 +25,7 @@ Start with the [documentation index](docs/README.md) for the specs, references, 
 
 - Before adding a test, ask what credible regression its nearest neighbor would miss. If none, add nothing. Extend an existing case when the same behavior needs another input.
 - Exercise the real implementation at the boundary that observes the failure. Mock external effects, not the behavior; assert literal wording only when it is the contract. When moving a contract, name the surviving test and break the behavior once in a disposable copy to verify it fails for the right reason.
-- Test permissions and lifecycle through the registered OpenCode surface. Use focused native checks for what Bun cannot establish; don't retest upstream. Prefer explicit synchronization to sleeps. For timing, subprocess isolation, or Windows flakes, consult the [Bun unit-test guide](https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/.opencode/skills/unit-tests/SKILL.md).
+- Test permissions and lifecycle through the registered OpenCode surface. Use focused native checks for what Bun cannot establish; don't retest upstream. Prefer explicit synchronization to sleeps. For timing, subprocess isolation, or Windows flakes, consult [OpenCode v2.4.2’s Bun unit-test guide](https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/.opencode/skills/unit-tests/SKILL.md); use this repo’s commands.
 
 ## Project Structure
 - `src/plugin.ts` - OpenCode V2 plugin entry point (default export `{ id, setup }`)
