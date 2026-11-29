@@ -66,19 +66,19 @@ describe("runBdPrime", () => {
     expect(cancelled).toBeTrue();
   });
 
-  test("reports non-zero process exits", async () => {
-    await expect(runBdPrime("/project", { spawn: () => completedProcess(2) })).rejects.toBeInstanceOf(
-      PrimeProcessError,
+  test("reports a full-prime failure without retrying", async () => {
+    const spawn = mock((_directory: string, _args: readonly string[]) =>
+      completedProcess(2, "partial context", "database unavailable"),
     );
-  });
+    const result = runBdPrime("/project", { spawn }, ["--full"]);
 
-  test("does not hide full-prime failures behind another invocation", async () => {
-    const genericFailure = mock((_directory: string, _args: readonly string[]) =>
-      completedProcess(1, "", "database unavailable"),
-    );
-    await expect(runBdPrime("/project", { spawn: genericFailure })).rejects.toBeInstanceOf(PrimeProcessError);
-    expect(genericFailure).toHaveBeenCalledTimes(1);
-    expect(genericFailure).toHaveBeenCalledWith("/project", ["prime"]);
+    await expect(result).rejects.toBeInstanceOf(PrimeProcessError);
+    await expect(result).rejects.toMatchObject({
+      exitCode: 2,
+      stdout: "partial context",
+      stderr: "database unavailable",
+    });
+    expect(spawn.mock.calls).toEqual([["/project", ["prime", "--full"]]]);
   });
 
   test("bounds stream draining after timeout", async () => {
