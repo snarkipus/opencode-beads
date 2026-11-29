@@ -18,6 +18,12 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.0]
+
+### Added
+
+- `/oc-beads:diagnostics` now reports Git hook status from Beads separately from the sync target Beads resolves locally. It does not fetch remote history or establish whether the local and remote stores are in sync.
+
 ## [2.4.1]
 
 ### Added
@@ -449,7 +455,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.4.1...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.0
 [2.4.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.4.1
 [2.4.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.4.0
 [2.3.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.3.1
