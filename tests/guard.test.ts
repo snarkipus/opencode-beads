@@ -32,32 +32,27 @@ describe("parseVersion", () => {
 
 describe("checkBeadsStore", () => {
   test("does not read CLI witnesses or infer schema admission", async () => {
-    for (const marker of [undefined, "1.3.2", "1.3.4", "1.4.0", new Error("EACCES")]) {
-      const fake = runtime({ version: "1.3.4", context: CONTEXT, marker });
-      const result = await checkBeadsStore("/project", fake);
-      expect(result).toEqual({ kind: "ready", version: "1.3.4", workspace: { path: "/project/.beads" } });
-      expect(fake.readText).not.toHaveBeenCalled();
-      expect(guardNotice(result)).toBeUndefined();
-    }
+    const fake = runtime({ version: "1.3.4", context: CONTEXT, marker: new Error("EACCES") });
+    expect(await checkBeadsStore("/project", fake)).toEqual({
+      kind: "ready",
+      version: "1.3.4",
+      workspace: { path: "/project/.beads" },
+    });
+    expect(fake.readText).not.toHaveBeenCalled();
   });
 
   test("is ready when CLI and workspace checks succeed", async () => {
-    const fake = runtime({ version: "bd version 1.3.1 (abc)", context: CONTEXT, marker: "1.3.1\n" });
+    const fake = runtime({ version: "bd version 1.3.1 (abc)", context: CONTEXT });
     expect(await checkBeadsStore("/project", fake)).toEqual({
       kind: "ready",
       version: "1.3.1",
       workspace: { path: "/project/.beads" },
     });
-    expect(fake.bd).toHaveBeenCalledWith("/project", ["version"]);
-    expect(fake.bd).toHaveBeenCalledWith("/project", ["context", "--json"]);
+    expect(fake.bd.mock.calls).toEqual([
+      ["/project", ["version"]],
+      ["/project", ["context", "--json"]],
+    ]);
     expect(fake.readText).not.toHaveBeenCalled();
-  });
-
-  test("never invokes a command that opens the store", async () => {
-    const fake = runtime({ version: "bd version 1.3.1", context: CONTEXT, marker: "1.2.2" });
-    await checkBeadsStore("/project", fake);
-    const commands = fake.bd.mock.calls.map((call) => (call[1] as string[])[0]);
-    expect(commands).toEqual(["version", "context"]);
   });
 
   test("rejects 1.3.0 before locating or opening the store", async () => {

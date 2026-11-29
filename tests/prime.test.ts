@@ -66,69 +66,71 @@ describe("runBdPrime", () => {
     expect(cancelled).toBeTrue();
   });
 
-  test("reports non-zero process exits", async () => {
-    await expect(runBdPrime("/project", { spawn: () => completedProcess(2) })).rejects.toBeInstanceOf(
-      PrimeProcessError,
+  test("reports a full-prime failure without retrying", async () => {
+    const spawn = mock((_directory: string, _args: readonly string[]) =>
+      completedProcess(2, "partial context", "database unavailable"),
     );
-  });
+    const result = runBdPrime("/project", { spawn }, ["--full"]);
 
-  test("does not hide full-prime failures behind another invocation", async () => {
-    const genericFailure = mock((_directory: string, _args: readonly string[]) =>
-      completedProcess(1, "", "database unavailable"),
-    );
-    await expect(runBdPrime("/project", { spawn: genericFailure })).rejects.toBeInstanceOf(PrimeProcessError);
-    expect(genericFailure).toHaveBeenCalledTimes(1);
-    expect(genericFailure).toHaveBeenCalledWith("/project", ["prime"]);
+    await expect(result).rejects.toBeInstanceOf(PrimeProcessError);
+    await expect(result).rejects.toMatchObject({
+      exitCode: 2,
+      stdout: "partial context",
+      stderr: "database unavailable",
+    });
+    expect(spawn.mock.calls).toEqual([["/project", ["prime", "--full"]]]);
   });
 
   test("bounds stream draining after timeout", async () => {
     let triggerTimeout: () => void = () => {};
     let resolveExit: (exitCode: number) => void = () => {};
-    let closeStdout: () => void = () => {};
     const exit = new Promise<number>((resolve) => {
       resolveExit = resolve;
-    });
-    const stdout = new ReadableStream<Uint8Array>({
-      start(controller) {
-        closeStdout = () => controller.close();
-      },
     });
     const kill = mock((_signal?: NodeJS.Signals) => resolveExit(137));
     const killTree = mock((_signal?: NodeJS.Signals) => resolveExit(137));
     const process: PrimeProcess = {
       pid: 1,
-      stdout,
+      stdout: new ReadableStream<Uint8Array>(),
       stderr: stream(""),
       exited: exit,
       kill,
       killTree,
     };
-
+    const drainTimeoutMs = 5;
+    const scheduleDrainTimeout = mock((_callback: () => void, _delayMs: number) => () => {});
     const result = runBdPrime("/project", {
       timeoutMs: 25,
-      drainTimeoutMs: 5,
+      drainTimeoutMs,
       spawn: () => process,
       scheduleTimeout: (callback) => {
         triggerTimeout = callback;
         return () => {};
       },
+      scheduleDrainTimeout,
     });
-    let settled = false;
+    let outcome: { value: string } | { error: unknown } | undefined;
     void result.then(
-      () => {
-        settled = true;
+      (value) => {
+        outcome = { value };
       },
-      () => {
-        settled = true;
+      (error: unknown) => {
+        outcome = { error };
       },
     );
     triggerTimeout();
 
-    await expect(result).rejects.toBeInstanceOf(PrimeTimeoutError);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(scheduleDrainTimeout).toHaveBeenCalledTimes(1);
+    const [finishDraining, delayMs] = scheduleDrainTimeout.mock.calls[0]!;
+    expect(delayMs).toBe(drainTimeoutMs);
     expect(killTree).toHaveBeenCalledWith("SIGKILL");
     expect(kill).not.toHaveBeenCalled();
-    expect(settled).toBeTrue();
-    closeStdout();
+    expect(outcome).toBeUndefined();
+
+    finishDraining();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(outcome).toEqual({ error: expect.any(PrimeTimeoutError) });
   });
 });
 

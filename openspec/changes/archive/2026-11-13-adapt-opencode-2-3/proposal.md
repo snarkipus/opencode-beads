@@ -24,7 +24,7 @@ None.
 
 ## Qualification disposition
 
-The owner accepted bounded native qualification with two cases deferred and unexecuted: repeated idle reports while the same work remains outstanding, and cancellation while the real bd process is executing. The [qualification decision](../../../../docs/opencode-23-qualification-xwq.md) records evidence, cost rationale, residual uncertainty and revisit triggers. Neither case is labelled passed; behavioral guarantees and publication boundaries are unchanged. No further timing campaign is selected.
+The owner accepted bounded native qualification with two cases deferred and unexecuted: repeated idle reports while the same work remains outstanding, and cancellation while the real bd process is executing. The [qualification decision](https://github.com/snarkipus/opencode-beads/blob/592177b194ac8d9d3a1d3c2a0cd2b5cd44d9c67c/docs/opencode-23-qualification-xwq.md) records evidence, cost rationale, residual uncertainty and revisit triggers. Neither case is labelled passed; behavioral guarantees and publication boundaries are unchanged. No further timing campaign is selected.
 
 ## Impact
 

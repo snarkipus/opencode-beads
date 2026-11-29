@@ -7,7 +7,7 @@ linked below. Incorrect explanatory prose should be corrected; a genuine mismatc
 between upstream capabilities and required behavior must be reported, not hidden
 by rewriting facts (see the [documentation index](README.md)). The dated ledger that used
 to live at this path is preserved as
-[historical evidence](history/opencode-sdk-contract-ledger.md).
+[historical evidence](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/history/opencode-sdk-contract-ledger.md).
 
 ## Versions and sources
 
@@ -34,7 +34,7 @@ to live at this path is preserved as
   [artifact policy](beads-artifact-policy.md).
 - Earlier candidate evidence: exact OpenCode 2.2.6 native-host qualification plus one
   genuine model workflow is recorded in the
-  [2.2.6 qualification](opencode-22-qualification-5rj2.md). That record is
+  [2.2.6 qualification](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/opencode-22-qualification-5rj2.md). That record is
   frozen; the published 2.0.0 package carries the same runtime files and
   packaged guidance with updated version metadata.
 
@@ -124,6 +124,13 @@ Typed write actors are derived from the invocation as
 `src/continuity.ts`); permission checks use the actual `context.agent`, and
 attribution grants no permission.
 
+### What to recheck when upstream changes
+
+- **OpenCode registration:** changes to the transforms above can affect which agents, commands, skills, or typed tools appear and whether user overrides still win.
+- **OpenCode session APIs:** changes to hook timing, readable history, or location lookup can affect prime delivery, cache refresh, and replay of saved workflow instructions or diagnostics.
+- **OpenCode permissions:** changes to `ctx.permission.assert` or agent rules can affect whether an operation is allowed, denied, or sent for approval. Verify permission outcomes separately from write attribution.
+- **Native Beads CLI:** changes in flags, output shapes, or exit codes can affect workspace discovery, prime, diagnostics, and typed operations even when OpenCode registration succeeds. The disposable CLI contract and adapter fixtures below check different parts of that boundary.
+
 ## Typed read example and verification
 
 For example, `tools.beads.get({ ids: ["project-42", "project-57"] })` invokes
@@ -158,11 +165,3 @@ this reference know which host behavior they depend on.
   entry; files in `.opencode/plugins/` load automatically.
 - When running `opencode run` from a non-interactive shell, close stdin
   (`< /dev/null`); otherwise the CLI waits indefinitely.
-
-## Former ledger sections
-
-Older documents link to sections of the former ledger at this path. Those
-sections now live in the historical copy:
-
-- <a id="task-7173-source-candidate--2026-10-21"></a>[Task 7.1–7.3 CLI/native bridge ledger](history/opencode-sdk-contract-ledger.md#task-7173-source-candidate--2026-10-21)
-- <a id="tasks-2233-source-candidate-native-registration-and-diagnostics"></a>[Tasks 2.2/3.3 native registration and diagnostics](history/opencode-sdk-contract-ledger.md#tasks-2233-source-candidate-native-registration-and-diagnostics)

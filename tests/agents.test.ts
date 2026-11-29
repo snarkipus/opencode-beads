@@ -29,8 +29,8 @@ function evaluate(action: string, resource: string, rules: readonly Rule[]): str
 const rules: Rule[] = [{ action: "*", resource: "*", effect: "allow" }, ...TASK_AGENT_PERMISSIONS];
 const decide = (command: string) => evaluate("shell", command, rules);
 
-describe("task-agent permission decisions", () => {
-  test("keeps IDs, inherited model, optional Luna and interruption caps independent of scope", () => {
+describe("beadsAgents factory configuration", () => {
+  test("uses the default agent and step cap, shares guidance with opt-in Luna, and accepts cap overrides", () => {
     const defaults = beadsAgents();
     expect(Object.keys(defaults)).toEqual(["beads-task-agent"]);
     expect(defaults["beads-task-agent"]?.model).toBeUndefined();
@@ -42,6 +42,9 @@ describe("task-agent permission decisions", () => {
     expect(capped["beads-task-agent-luna"]?.steps).toBe(12);
     expect(beadsAgents({ steps: 0 })["beads-task-agent"]?.steps).toBeUndefined();
   });
+});
+
+describe("task-agent shell rules under the transcribed matcher", () => {
   test.each([
     "git commit",
     "git commit -m done",

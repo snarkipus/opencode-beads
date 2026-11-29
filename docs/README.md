@@ -1,12 +1,19 @@
 # Documentation index
 
+## Start here
+
+- **Using the plugin?** Start with [installation and first use](../README.md).
+- **Troubleshooting an installation?** Read the [diagnostics reference](diagnostics.md).
+- **Maintaining the integration?** Start with the [canonical specs](#canonical-specs) and the [OpenCode integration reference](opencode-sdk-contract.md).
+
 ## Where each kind of truth lives
 
 | Kind | Home | Authority |
 | --- | --- | --- |
 | Intended behavior | Canonical specs under `openspec/specs/` | **Normative.** Change it only through an owner-approved OpenSpec change. |
 | Design rationale | Archived changes under `openspec/changes/archive/` | Explains decisions at the time; does not override the specs. |
-| User guidance | [README](../README.md), [user guide](user-guide.md), packaged [`assets/oc-beads/`](../assets/oc-beads/SKILL.md) | Explains current behavior; must agree with the specs. |
+| User guidance | [README](../README.md), [user guide](user-guide.md) | Explains current behavior to people using the plugin; must agree with the specs. |
+| Shipped agent guidance | [`assets/oc-beads/`](../assets/oc-beads/SKILL.md) | Loaded into OpenCode at runtime. Treat changes as behavior, not ordinary docs edits. |
 | Reference facts | [OpenCode integration reference](opencode-sdk-contract.md), [Beads artifact policy](beads-artifact-policy.md) | Pinned upstream interfaces, sources and implementation mapping; not product rules. |
 | Qualification evidence | [Compatibility evidence](compatibility-evidence.md), with links to the original runs | Records which configurations and behaviors were actually tested, not what the plugin admits. |
 | Live execution status | Beads (`bd`) | Assignment, progress, acceptance and closure; do not duplicate it as mutable state in specs or guides. Dated acceptance evidence remains in historical records. |
@@ -28,6 +35,8 @@ publication or activation authority.
 
 ## Current documents
 
+### Human user and maintainer guides
+
 - [User guide](user-guide.md): installation details, options, upgrading, context, native store behavior, workflows, task agent, compatibility and troubleshooting.
 - [Diagnostics reference](diagnostics.md): normal/details/help views, row sources and states, remedies, instruction scope, hooks and native boundaries.
 - [OpenCode integration reference](opencode-sdk-contract.md): pinned host interfaces and where the adapter uses them.
@@ -35,10 +44,14 @@ publication or activation authority.
 - [Native release probe](native-release-probe.md): opt-in canary runbook for maintainers.
 - [Compatibility evidence](compatibility-evidence.md): measured coverage and exclusions behind the current compatibility claims.
 
-## Historical records
+### Shipped agent guidance
 
-Archived OpenSpec designs explain past decisions. `docs/reviews/`, [`docs/history/`](history/),
-and dated analysis, qualification and acceptance records describe their named revisions.
-Follow those records to investigate a past decision, not to learn current operating
-instructions. Preserve original verdicts and failures; link to a pinned Git revision
-when a superseded report no longer needs a live path.
+Packaged under `assets/oc-beads/` and loaded by OpenCode agents at runtime rather than maintained as human onboarding prose:
+
+- [`assets/oc-beads/SKILL.md`](../assets/oc-beads/SKILL.md): packaged `oc-beads` skill entry.
+- [Code-mode guidance](../assets/oc-beads/resources/CODE_MODE.md): typed `beads` namespace composition and recovery rules.
+- [Troubleshooting guidance](../assets/oc-beads/resources/TROUBLESHOOTING.md): agent-side compact, restore, and recovery guidance.
+
+Archived OpenSpec designs explain past decisions. Superseded qualification and
+review records remain in Git history, not in the current documentation tree. See
+the [release checklist](../AGENTS.md#checklist) for retention.
