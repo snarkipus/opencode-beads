@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFile, stat } from "node:fs/promises";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { MINIMUM_BD_VERSION } from "../src/guard";
 import { SUPPORTED_OPENCODE_RANGE } from "../src/host-admission";
 
@@ -69,7 +69,11 @@ function isExternal(href: string): boolean {
 function localDestination(file: string, href: string): string {
   if (isExternal(href)) return href;
   const [path, fragment] = href.split("#", 2);
-  const destination = path ? relative(".", resolve(dirname(file), decodeURIComponent(path))) : file;
+  const destination = path
+    ? relative(".", resolve(dirname(file), decodeURIComponent(path)))
+        .split(sep)
+        .join("/")
+    : file;
   return fragment ? `${destination}#${decodeURIComponent(fragment)}` : destination;
 }
 
