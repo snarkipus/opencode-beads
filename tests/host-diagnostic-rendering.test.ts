@@ -114,8 +114,6 @@ VERSION: @snarkipus/opencode-beads \`2.2.1\`
 
 PATH: \`/fixture\`
 
-Remote history not checked.
-
 **Plugin** ✅ Healthy
 
 | Check | Status | Value |
@@ -133,15 +131,14 @@ Remote history not checked.
 |---|---|---|
 | bd CLI | ✅ | 1.3.4 |
 | Workspace | ✅ | Located |
-| Recorded bd version | ✅ | 1.3.4 = CLI |
+| Recorded bd version | — | 1.3.4 = CLI |
 | Git hooks | ✅ | 5/5 installed (shims) |
-| Sync target | ✅ | Resolved · origin |
-| Remote history | — | Not checked |`);
+| Sync target | ✅ | Resolved · origin |`);
   expect(report).toContain("## Beads diagnostics — ✅ Healthy");
   expect(report).toContain("**Plugin**");
   expect(report).toContain("**Beads**");
   expect(report).toContain("| Check | Status | Value |");
-  expect(report).toContain("| Recorded bd version | ✅ | 1.3.4 = CLI |");
+  expect(report).toContain("| Recorded bd version | — | 1.3.4 = CLI |");
   expect(report).not.toMatch(/partial|Request instructions|Codex|descriptions/i);
   expect(report).not.toMatch(
     /Details:|Limits:|does not establish|model-mediated|unique build|liveQualification|no final-write guarantee|remote freshness/i,
@@ -164,8 +161,6 @@ VERSION: @snarkipus/opencode-beads \`2.2.1\`
 
 PATH: \`/fixture\`
 
-Remote history not checked.
-
 **Plugin** ✅ Healthy
 
 | Check | Status | Value |
@@ -183,10 +178,9 @@ Remote history not checked.
 |---|---|---|
 | bd CLI | ✅ | 1.3.4 |
 | Workspace | ✅ | Located |
-| Recorded bd version | ✅ | 1.3.4 = CLI |
+| Recorded bd version | — | 1.3.4 = CLI |
 | Git hooks | ✅ | 5/5 installed (shims) |
-| Sync target | ✅ | Resolved · origin |
-| Remote history | — | Not checked |`);
+| Sync target | ✅ | Resolved · origin |`);
   expect(first).toContain("| Context | — | Not yet loaded |");
   expect(first).toContain("✅ Healthy");
   const unreadableSkill = renderHealthReport({ ...ready, local: { ...ready.local, sharedSkill: "unreadable" } }, 2000);
@@ -206,8 +200,6 @@ VERSION: @snarkipus/opencode-beads \`2.2.1\`
 
 PATH: \`/fixture\`
 
-Remote history not checked.
-
 **Plugin** ✅ Healthy
 
 | Check | Status | Value |
@@ -225,10 +217,9 @@ Remote history not checked.
 |---|---|---|
 | bd CLI | ✅ | 1.3.4 |
 | Workspace | ✅ | Located |
-| Recorded bd version | ✅ | 1.3.4 = CLI |
+| Recorded bd version | — | 1.3.4 = CLI |
 | Git hooks | — | 0/5 installed · 5 missing/unreadable/unresolved |
-| Sync target | ✅ | Resolved · origin |
-| Remote history | — | Not checked |`);
+| Sync target | ✅ | Resolved · origin |`);
   const incompatible = renderHealthReport(
     {
       ...ready,
@@ -247,7 +238,7 @@ VERSION: @snarkipus/opencode-beads \`2.2.1\`
 
 PATH: \`not observed\`
 
-bd CLI unavailable or below the supported minimum. Remote history not checked.
+bd CLI unavailable or below the supported minimum.
 
 **Plugin** ❌ Unhealthy
 
@@ -266,10 +257,9 @@ bd CLI unavailable or below the supported minimum. Remote history not checked.
 |---|---|---|
 | bd CLI | ❌ | 1.3.0 (needs ≥1.3.1) |
 | Workspace | — | not observed |
-| Recorded bd version | ✅ | 1.3.4 = CLI |
+| Recorded bd version | — | 1.3.4 = CLI |
 | Git hooks | — | observation failed |
 | Sync target | — | Unknown · native listing not performed |
-| Remote history | — | Not checked |
 
 **Actions**
 
@@ -279,8 +269,25 @@ bd CLI unavailable or below the supported minimum. Remote history not checked.
   const noEvidence = renderHealthReport({}, 2000);
   expect(noEvidence).not.toContain("✅ Healthy");
   expect(noEvidence).toContain("| Sync target | — | Unknown · native listing not performed |");
-  expect(noEvidence).toContain("| Remote history | — | Not checked |");
+  expect(noEvidence).not.toMatch(/Remote history|Source-Git freshness/);
   expect(noEvidence).toContain("No checks assessed");
+});
+
+test("remote history is omitted in normal mode and explained once when requested for a local-only store", () => {
+  const snapshot = { ...presentationFixture(), syncTarget: { state: "local-only" } } satisfies DiagnosticsSnapshot;
+  for (const [details, historyRequested] of [
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ]) {
+    const report = renderHealthReport({ ...snapshot, historyRequested }, 2000, details);
+    expect(report).toContain("| Sync target | ✅ | Local-only |");
+    expect(report).not.toContain("| Remote history |");
+    expect(report.match(/Not applicable/g) ?? []).toHaveLength(details || historyRequested ? 1 : 0);
+    expect(report).not.toContain("No qualified Beads history probe is available");
+    expect(report.match(/Source-Git freshness was not checked/g) ?? []).toHaveLength(details ? 1 : 0);
+  }
 });
 
 test("normal command membership, witness and write uncertainty keep distinct severity", () => {
@@ -307,8 +314,15 @@ test("normal command membership, witness and write uncertainty keep distinct sev
     { ...ready, local: { ...ready.local, witness: { state: "differ", recorded: "1.3.1", running: "1.3.4" } } },
     2000,
   );
-  expect(differs).toContain("| Recorded bd version | ⚠️ | 1.3.1 ≠ CLI 1.3.4 |");
-  expect(differs).not.toContain("❌ Unhealthy");
+  expect(differs).toContain("| Recorded bd version | — | 1.3.1 ≠ CLI 1.3.4 |");
+  const matching = renderHealthReport(ready, 2000);
+  expect(differs).toContain("## Beads diagnostics — ✅ Healthy");
+  expect(differs).toContain("**Beads** ✅ Healthy");
+  expect(differs.split("\n").find((line) => line.startsWith("| bd CLI |"))).toBe(
+    matching.split("\n").find((line) => line.startsWith("| bd CLI |")),
+  );
+  expect(differs).toContain("Review the [Beads upgrade guide]");
+  expect(matching).not.toContain("Beads upgrade guide");
   const gap = renderHealthReport({ ...ready, persistence: "update task-1: uncertain; readback required" }, 2000);
   expect(gap).toContain("update task-1");
   expect(gap).toContain("⚠️ Mismatch");
@@ -380,7 +394,7 @@ test("diagnostic header metadata uses observed root and exact code-populated val
   const fixture = presentationFixture();
   const report = renderHealthReport(fixture, 2000);
   expect(report).toStartWith(
-    "## Beads diagnostics — ✅ Healthy\n\nDATE: `1970-01-01T00:00:02.000Z`\n\nVERSION: @snarkipus/opencode-beads `2.2.1`\n\nPATH: `/fixture`\n\nRemote history not checked.\n\n**Plugin**",
+    "## Beads diagnostics — ✅ Healthy\n\nDATE: `1970-01-01T00:00:02.000Z`\n\nVERSION: @snarkipus/opencode-beads `2.2.1`\n\nPATH: `/fixture`\n\n**Plugin**",
   );
   expect(report.match(/DATE:/g)).toHaveLength(1);
   expect(report.match(/VERSION:/g)).toHaveLength(1);

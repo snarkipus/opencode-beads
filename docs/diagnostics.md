@@ -103,10 +103,9 @@ native memory delivery.
 | --- | --- | --- |
 | bd CLI | Native `bd version`: version, below-minimum version (`needs ≥1.3.1`), `not found`, or not observed. | Unsupported/unavailable is unhealthy; failed version evidence can be neutral. Install/upgrade in an authorized workflow and start a new session; check `bd version`. The qualified baseline is 1.3.4, not a maximum. |
 | Workspace | Config-only `bd context --json`: `Located`, `Not initialized`, `Probe failed`, `Withheld` or not observed. | Located identifies native-resolved context, not integrity. Failed/withheld/uninitialized is unhealthy; absent evidence neutral. Inspect context/location evidence; initialization is human-directed, never automatic repair. |
-| Recorded bd version | Bounded `.local_version` under the resolved `beads_dir`. | `1.3.4 = CLI` is healthy; `1.3.1 ≠ CLI 1.3.4` is mismatch. `none`, unreadable, truncated, unsupported, unavailable or running-version unavailable stays neutral. Compare the recorded value and `bd version`; review native upgrade guidance if they differ. |
+| Recorded bd version | Bounded `.local_version` under the resolved `beads_dir`. | `1.3.4 = CLI` and `1.3.1 ≠ CLI 1.3.4` are informational and do not affect health or counts. `none`, unreadable, truncated, unsupported, unavailable or running-version unavailable stays neutral. Compare the recorded value and `bd version`; review native upgrade guidance if they differ, not sync or migration steps. |
 | Git hooks | Qualified native `bd hooks list --json`. | Installed/total counts include shims. Optional missing/unreadable/unresolved hooks and empty, failed or withheld evidence are neutral. Outdated or unrecognized installed hooks are mismatch. Review layout and customization before installation, then verify with `bd hooks list`. |
 | Sync target | Config-only native context and strict-readonly native Dolt remote listing. | `Resolved · origin` means the native default name is listed in a supported direct Dolt context. `Local-only` means an empty listing in a confirmed embedded store. Both are healthy target observations. Missing, failed or ambiguous evidence leaves the target `Unknown` and neutral. |
-| Remote history | Availability of a fresh Beads comparison. | `Not applicable` for established local-only operation and `Not checked` otherwise. Both are neutral. Exact remote selectors explain the unavailable probe. |
 
 ### Version witnesses
 
@@ -145,10 +144,14 @@ are discarded before capture. A registered `origin` establishes the target name
 only. Reachability and synchronization remain unmeasured.
 
 Local-only describes the current embedded store. Native push may offer Git-origin
-adoption with consent. The history comparison is unperformed on Beads 1.3.1 and
-1.3.4. No qualified native probe establishes that a comparison uses the remote
-branch fetched during that invocation. Diagnostics leaves cached counts out of
-the report. Source-Git freshness remains unchecked in all views.
+adoption with consent. Ordinary diagnostics omits the Remote history row and
+caveat. `details` explains once that the local target observation is not a
+fresh history comparison: history is `Not applicable` for established
+local-only operation and `Not checked` otherwise. Exact `remote` and
+`details remote` still request a fresh comparison and report why it is
+unavailable on Beads 1.3.1 and 1.3.4: no qualified native probe binds a
+comparison to the remote branch fetched in that invocation. No history is
+fetched, cached counts are omitted, and source-Git freshness is not checked.
 
 ## Collection and native responsibility
 
