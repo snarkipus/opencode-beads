@@ -12,7 +12,11 @@ const repository = "gastownhall/beads";
 const api = `https://api.github.com/repos/${repository}`;
 const script = resolve(import.meta.dir, "../scripts/check-beads-integration.ts");
 const inventoryPath = resolve(import.meta.dir, "../docs/claude-code-integration-inventory.json");
+const workflowPath = resolve(import.meta.dir, "../.github/workflows/beads-contract.yml");
+const packagePath = resolve(import.meta.dir, "../package.json");
+const fixtureToken = "fixture-secret-never-print";
 const temporaryDirectories: string[] = [];
+const testWorkflow = test.skipIf(process.platform === "win32");
 
 afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
@@ -40,12 +44,12 @@ const inventory = {
 };
 
 /** GitHub-shaped responses; no tag or local adaptation bytes enter the comparison. */
-function responses(next = entries): Record<string, unknown> {
+function responses(next = entries, before = entries, reviewedCommit = baseline): Record<string, unknown> {
   return {
     [api]: { default_branch: "main" },
     [`${api}/commits/main`]: { sha: candidate, commit: { tree: { sha: nextTree } } },
-    [`${api}/commits/${baseline}`]: { sha: baseline, commit: { tree: { sha: baseTree } } },
-    [`${api}/git/trees/${baseTree}?recursive=1`]: { sha: baseTree, truncated: false, tree: entries },
+    [`${api}/commits/${reviewedCommit}`]: { sha: reviewedCommit, commit: { tree: { sha: baseTree } } },
+    [`${api}/git/trees/${baseTree}?recursive=1`]: { sha: baseTree, truncated: false, tree: before },
     [`${api}/git/trees/${nextTree}?recursive=1`]: { sha: nextTree, truncated: false, tree: next },
   };
 }
@@ -63,79 +67,105 @@ async function run(data = responses(), sourceInventory: unknown = inventory) {
   return { ...result, report: JSON.parse(result.stdout) };
 }
 
-/** Run the actual CLI with a temporary preload replacing only HTTP retrieval. */
-async function entrypoint(data: Record<string, unknown>, args: string[] = [], workflowText?: string) {
+/** Stage the real CLI and its inventory so a regression cannot edit the checkout through these paths. */
+async function cliFixture() {
   const directory = await fs.mkdtemp(join(tmpdir(), "oc-upstream-entrypoint-"));
   temporaryDirectories.push(directory);
-  const preload = join(directory, "fetch.ts");
+  await fs.mkdir(join(directory, "scripts"));
+  await fs.mkdir(join(directory, "docs"));
+  const actualInventory = await fs.readFile(inventoryPath, "utf8");
+  const actualPackage = await fs.readFile(packagePath, "utf8");
+  const inventoryCopy = join(directory, "docs/claude-code-integration-inventory.json");
+  const packageCopy = join(directory, "package.json");
+  await fs.copyFile(script, join(directory, "scripts/check-beads-integration.ts"));
+  await fs.writeFile(inventoryCopy, actualInventory);
+  await fs.writeFile(packageCopy, actualPackage);
+  return { directory, actualInventory, actualPackage, inventoryCopy, packageCopy };
+}
+
+function runChild(command: string[], directory: string, env: Record<string, string> = {}) {
+  const systemRoot = process.platform === "win32" ? process.env.SystemRoot : undefined;
+  return Bun.spawnSync(command, {
+    cwd: directory,
+    env: { PATH: directory, GH_TOKEN: fixtureToken, ...(systemRoot ? { SystemRoot: systemRoot } : {}), ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+}
+
+/** Parse the actual job with Bun's YAML parser, then run its two shell blocks with an offline Bun shim. */
+async function runWorkflow(
+  workflowText: string,
+  fixture: Awaited<ReturnType<typeof cliFixture>>,
+  data: Record<string, unknown>,
+) {
+  const workflow = Bun.YAML.parse(workflowText) as { jobs: Record<string, { steps: Array<{ run?: string }> }> };
+  const blocks = workflow.jobs["source-comparison"]?.steps.flatMap(({ run }) => (run ? [run] : []));
+  const [collect, summarize] = blocks ?? [];
+  if (blocks?.length !== 2 || !collect || !summarize) throw new Error("Expected collector and summary shell blocks");
+
+  const { directory } = fixture;
+  const bash = Bun.which("bash");
+  const cat = Bun.which("cat");
+  if (!bash || !cat) throw new Error("Workflow fixture requires bash and cat");
+  const bin = await fs.mkdtemp(join(directory, "bin-"));
+  await fs.symlink(cat, join(bin, "cat"));
+  const preload = join(bin, "fetch.ts");
   await fs.writeFile(
     preload,
     `
 const data = ${JSON.stringify(data)};
 globalThis.fetch = async (url) => {
-  if (!(String(url) in data)) throw new Error("Unexpected fixture request");
+  if (!Object.hasOwn(data, String(url))) throw new Error("Unexpected fixture request");
   return new Response(JSON.stringify(data[String(url)]), { status: 200 });
 };
 `,
   );
-  const workflow = (
-    workflowText ?? (await fs.readFile(resolve(import.meta.dir, "../.github/workflows/beads-contract.yml"), "utf8"))
-  ).replace(/\r\n/g, "\n");
-  const runBlocks = [
-    ...workflow.split("  source-comparison:")[1]!.matchAll(/        run: \|\n((?:          .*\n|\n)+)/g),
-  ].map((match) => match[1]!.replace(/^          /gm, ""));
-  expect(runBlocks).toHaveLength(2);
-  const [collect, summarize] = runBlocks as [string, string];
-  // Exercise the literal workflow shell; only add the existing HTTP preload to its real collector invocation.
-  const command = collect.replace(
-    "bun scripts/check-beads-integration.ts",
-    '"$BUN_EXECUTABLE" --preload "$FETCH_PRELOAD" "$COLLECTOR"',
+  await fs.writeFile(
+    join(bin, "bun"),
+    '#!/bin/sh\nexec "$BUN_EXECUTABLE" --no-env-file --preload "$FETCH_PRELOAD" "$@"\n',
+    { mode: 0o700 },
   );
-  const summaryPath = join(directory, "summary.md");
+  const summaryPath = join(bin, "summary.md");
   const env = {
-    ...process.env,
-    GH_TOKEN: "fixture-secret-never-print",
-    RUNNER_TEMP: directory,
+    PATH: bin,
+    RUNNER_TEMP: bin,
     GITHUB_STEP_SUMMARY: summaryPath,
     BUN_EXECUTABLE: process.execPath,
     FETCH_PRELOAD: preload,
-    COLLECTOR: script,
   };
-  const proc = Bun.spawn(
-    args.length ? [process.execPath, "--preload", preload, script, ...args] : ["bash", "-e", "-c", command],
-    {
-      cwd: directory,
-      stdout: "pipe",
-      stderr: "pipe",
-      env,
-    },
-  );
-  const [exitCode, output, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  let stdout = output;
-  let summary = "";
-  if (!args.length) {
-    stdout = await fs.readFile(join(directory, "beads-source.json"), "utf8");
-    expect(await fs.readFile(join(directory, "beads-source.exit"), "utf8")).toBe(`${exitCode}\n`);
-    const reporting = Bun.spawn(["bash", "-e", "-c", summarize], {
-      cwd: directory,
-      env,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    expect(await reporting.exited).toBe(0);
-    summary = await fs.readFile(summaryPath, "utf8");
-    expect(summary).toContain(`Collector exit status: ${exitCode}`);
-    expect(summary).toContain(stdout);
-    expect(summary).not.toMatch(/::(?:error|warning)::|fixture-secret-never-print/);
+  const collected = runChild([bash, "-e", "-c", collect], directory, env);
+  const exitCode = collected.exitCode;
+  const stdout = await fs.readFile(join(bin, "beads-source.json"), "utf8");
+  expect(await fs.readFile(join(bin, "beads-source.exit"), "utf8")).toBe(`${exitCode}\n`);
+
+  const reporting = runChild([bash, "-e", "-c", summarize], directory, env);
+  expect(reporting.exitCode, reporting.stderr.toString()).toBe(0);
+  const summary = await fs.readFile(summaryPath, "utf8");
+  expect(summary).toContain(`Collector exit status: ${exitCode}`);
+  expect(summary).toContain(stdout);
+  for (const output of [stdout, summary]) {
+    expect(output).not.toMatch(/::(?:error|warning)::/);
+    expect(output).not.toContain(fixtureToken);
   }
-  expect((await fs.readdir(directory)).sort()).toEqual(
-    args.length ? ["fetch.ts"] : ["beads-source.exit", "beads-source.json", "fetch.ts", "summary.md"],
-  );
-  return { exitCode, stdout, stderr, summary, report: JSON.parse(stdout) };
+  expect((await fs.readdir(bin)).sort()).toEqual([
+    "beads-source.exit",
+    "beads-source.json",
+    "bun",
+    "cat",
+    "fetch.ts",
+    "summary.md",
+  ]);
+  return { exitCode, stdout, stderr: collected.stderr.toString(), report: JSON.parse(stdout) };
+}
+
+function reviewedTree(actualInventory: string) {
+  const main = JSON.parse(actualInventory).marketplace_main as {
+    commit: string;
+    files: Array<{ path: string; git_blob: string }>;
+  };
+  const selected = main.files.map(({ path, git_blob }) => ({ path, sha: git_blob, type: "blob", mode: "100644" }));
+  return { main, selected };
 }
 
 describe("advisory marketplace MAIN source collector", () => {
@@ -186,12 +216,13 @@ describe("advisory marketplace MAIN source collector", () => {
     expect(result.report.baselineCommit).toBe(baseline);
     expect(result.report.candidateCommit).toBe(candidate);
     expect(result.report.reviewUrl).toContain(`${baseline}..${candidate}`);
-    expect(
-      result.report.changes.every(
-        (c: { beforeUrl?: string; afterUrl?: string }) =>
-          c.beforeUrl?.includes(baseline) || c.afterUrl?.includes(candidate),
-      ),
-    ).toBeTrue();
+    for (const change of result.report.changes) {
+      const web = `https://github.com/${repository}/blob`;
+      expect(change.beforeUrl).toBe(
+        change.kind === "added" ? undefined : `${web}/${baseline}/${change.previousPath ?? change.path}`,
+      );
+      expect(change.afterUrl).toBe(change.kind === "deleted" ? undefined : `${web}/${candidate}/${change.path}`);
+    }
     expect((await run(responses([...next].reverse()))).stdout).toBe(result.stdout);
     expect((await run(data)).stdout).toBe(result.stdout);
     expect(inventory.marketplace_main.commit).toBe(baseline);
@@ -225,114 +256,135 @@ describe("advisory marketplace MAIN source collector", () => {
 
   test("incomplete, malformed or failed retrieval is unavailable, never unchanged", async () => {
     const treeUrl = `${api}/git/trees/${nextTree}?recursive=1`;
-    for (const invalid of [
-      { sha: nextTree, truncated: true, tree: entries },
-      { sha: nextTree, tree: entries },
-      { sha: nextTree, truncated: false },
-      { sha: baseTree, truncated: false, tree: entries },
-      { sha: nextTree, truncated: false, tree: [{ path: "plugins/beads/x", type: "blob" }] },
-      { sha: nextTree, truncated: false, tree: [blob("plugins/beads/x", "1", "invalid")] },
-      { sha: nextTree, truncated: false, tree: [...entries, entries[0]] },
-    ]) {
+    const incompleteTree = /tree identity, completeness or entries/i;
+    for (const [invalid, error] of [
+      [{ sha: nextTree, truncated: true, tree: entries }, incompleteTree],
+      [{ sha: nextTree, tree: entries }, incompleteTree],
+      [{ sha: nextTree, truncated: false }, incompleteTree],
+      [{ sha: baseTree, truncated: false, tree: entries }, incompleteTree],
+      [{ sha: nextTree, truncated: false, tree: [{ path: "plugins/beads/x", type: "blob" }] }, /immutable Git SHA/],
+      [{ sha: nextTree, truncated: false, tree: [blob("plugins/beads/x", "1", "invalid")] }, /type\/mode/],
+      [{ sha: nextTree, truncated: false, tree: [...entries, entries[0]] }, /duplicate tree path/i],
+    ] as const) {
       const data = responses();
       data[treeUrl] = invalid;
       const result = await run(data);
       expect(result.exitCode).toBe(2);
-      expect(result.report.kind).toBe("unavailable");
+      expect(result.report).toMatchObject({ kind: "unavailable", error: expect.stringMatching(error) });
       expect(result.report.status).toBeUndefined();
       expect(result.report.changes).toBeUndefined();
     }
-    for (const fetchSource of [
-      async () => new Response('{"message":"denied"}', { status: 403 }),
-      async () => new Response("not JSON"),
-      async () => {
-        throw new Error("network unavailable");
-      },
-      fixtureFetch({ [api]: {} }),
-    ]) {
+    for (const [fetchSource, error] of [
+      [async () => new Response('{"message":"denied"}', { status: 403 }), /HTTP 403/],
+      [async () => new Response("not JSON"), /not valid JSON/],
+      [
+        async () => {
+          throw new Error(fixtureToken);
+        },
+        /retrieval unavailable/,
+      ],
+      [fixtureFetch({ [api]: {} }), /missing default branch/i],
+    ] as const) {
       const result = await runSourceCheck(inventory, fetchSource);
       expect(result.exitCode).toBe(2);
-      expect(JSON.parse(result.stdout).kind).toBe("unavailable");
+      expect(JSON.parse(result.stdout)).toMatchObject({ kind: "unavailable", error: expect.stringMatching(error) });
+      expect(result.stdout).not.toContain(fixtureToken);
     }
     const missingBaseline = responses();
     missingBaseline[`${api}/git/trees/${baseTree}?recursive=1`] = { sha: baseTree, truncated: false, tree: [] };
-    expect((await run(missingBaseline)).exitCode).toBe(2);
+    const baselineFailure = await run(missingBaseline);
+    expect(baselineFailure.exitCode).toBe(2);
+    expect(baselineFailure.report.error).toMatch(/does not match reviewed inventory/);
     const missingCommit = responses();
     missingCommit[`${api}/commits/main`] = { sha: candidate };
-    expect((await run(missingCommit)).exitCode).toBe(2);
-    expect((await run(responses(), { marketplace_main: { commit: "main" } })).exitCode).toBe(2);
+    const commitFailure = await run(missingCommit);
+    expect(commitFailure.exitCode).toBe(2);
+    expect(commitFailure.report.error).toMatch(/malformed record/);
+
+    const inventoryFailure = await run(responses(), {
+      marketplace_main: { ...inventory.marketplace_main, commit: "main" },
+    });
+    expect(inventoryFailure.exitCode).toBe(2);
+    expect(inventoryFailure.report.error).toMatch(/immutable Git SHA/);
   });
 
-  test("actual workflow shell accepts CRLF line endings", async () => {
-    const workflow = await fs.readFile(resolve(import.meta.dir, "../.github/workflows/beads-contract.yml"), "utf8");
-    const selected = JSON.parse(await fs.readFile(inventoryPath, "utf8")).marketplace_main.files.map(
-      (file: { path: string; git_blob: string }) => ({
-        path: file.path,
-        sha: file.git_blob,
-        type: "blob",
-        mode: "100644",
-      }),
+  testWorkflow("actual workflow parses CRLF YAML and reports an unchanged comparison", async () => {
+    const workflow = await fs.readFile(workflowPath, "utf8");
+    const fixture = await cliFixture();
+    const { main, selected } = reviewedTree(fixture.actualInventory);
+    const result = await runWorkflow(
+      workflow.replace(/\r?\n/g, "\r\n"),
+      fixture,
+      responses(selected, selected, main.commit),
     );
-    const data = responses(selected);
-    data[`${api}/git/trees/${baseTree}?recursive=1`] = { sha: baseTree, truncated: false, tree: selected };
-    const result = await entrypoint(data, [], workflow.replace(/\r?\n/g, "\r\n"));
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode, result.stderr).toBe(0);
     expect(result.report.kind).toBe("completed");
     expect(result.report.status).toBe("unchanged");
   });
 
-  test("actual entrypoint: changed MAIN with the same tagged CLI result stays informational/0 and read-only", async () => {
-    const actualInventory = await fs.readFile(inventoryPath, "utf8");
-    const packagePath = resolve(import.meta.dir, "../package.json");
-    const actualPackage = await fs.readFile(packagePath, "utf8");
-    const main = JSON.parse(actualInventory).marketplace_main;
-    expect(main.commit).toBe("4a67d0d0288c1b4ee23e17fc896f47616931ba2d");
-    expect(main.files.find((f: { path: string }) => f.path === "LICENSE")?.git_blob).toBe(
+  testWorkflow("workflow reports MAIN changes as informational and incomplete retrieval as unavailable", async () => {
+    const workflow = await fs.readFile(workflowPath, "utf8");
+    const fixture = await cliFixture();
+    const { main, selected } = reviewedTree(fixture.actualInventory);
+    expect(main.commit).toBe(baseline);
+    expect(main.files.find(({ path }) => path === "LICENSE")?.git_blob).toBe(
       "2a187917a0b9e8ea3ab3db2d9e60649f0e2e4ea5",
     );
-    const selected = main.files.map((f: { path: string; git_blob: string }) => ({
-      path: f.path,
-      sha: f.git_blob,
-      type: "blob",
-      mode: "100644",
-    }));
-    const stableCLIResult = Object.freeze({ taggedRelease: "v1.3.1", compatible: true, exitCode: 0 });
-    const stableCLIFailure = Object.freeze({ taggedRelease: "v1.3.1", compatible: false, exitCode: 1 });
-    const before = JSON.stringify({ stableCLIResult, stableCLIFailure });
-    const data = responses(selected);
-    data[`${api}/git/trees/${baseTree}?recursive=1`] = { sha: baseTree, truncated: false, tree: selected };
-    const unchanged = await entrypoint(data);
-    expect(unchanged.exitCode).toBe(0);
-    expect(unchanged.report.status).toBe("unchanged");
-    data[`${api}/git/trees/${nextTree}?recursive=1`] = {
-      sha: nextTree,
-      truncated: false,
-      tree: [...selected, blob("plugins/beads/new-main-work.md", "a")],
-    };
-    const changed = await entrypoint(data);
-    expect(changed.exitCode).toBe(0);
-    expect(changed.report.status).toBe("changed");
-    expect(changed.report.channel).toBe("development-source");
-    expect(changed.report.level).toBe("info");
+    const data = responses([...selected, blob("plugins/beads/new-main-work.md", "a")], selected, main.commit);
+    const changed = await runWorkflow(workflow, fixture, data);
+    expect(changed.exitCode, changed.stderr).toBe(0);
+    expect(changed.report).toMatchObject({
+      kind: "completed",
+      status: "changed",
+      channel: "development-source",
+      level: "info",
+    });
     expect(changed.stderr).toBe("");
-    expect(changed.stdout).not.toMatch(/::(?:error|warning)::|fixture-secret-never-print/);
     expect(changed.report).not.toHaveProperty("compatible");
     expect(changed.report).not.toHaveProperty("taggedRelease");
-    expect((await entrypoint(data)).stdout).toBe(changed.stdout);
-    expect(JSON.stringify({ stableCLIResult, stableCLIFailure })).toBe(before);
-    expect(stableCLIFailure.exitCode).toBe(1);
-    expect(await fs.readFile(inventoryPath, "utf8")).toBe(actualInventory);
+    expect((await runWorkflow(workflow, fixture, data)).stdout).toBe(changed.stdout);
+
     data[`${api}/git/trees/${nextTree}?recursive=1`] = { sha: nextTree, truncated: true, tree: selected };
-    const unavailable = await entrypoint(data);
+    const unavailable = await runWorkflow(workflow, fixture, data);
     expect(unavailable.exitCode).toBe(2);
     expect(unavailable.report.kind).toBe("unavailable");
+    expect(unavailable.report.error).toMatch(/truncated/);
     expect(unavailable.report.status).toBeUndefined();
     expect(unavailable.stderr).toBe("");
-    expect(JSON.stringify({ stableCLIResult, stableCLIFailure })).toBe(before);
-    const blindAdvancement = await entrypoint({}, ["--advance-baseline", candidate]);
-    expect(blindAdvancement.exitCode).toBe(2);
-    expect(blindAdvancement.report.kind).toBe("unavailable");
-    expect(await fs.readFile(inventoryPath, "utf8")).toBe(actualInventory);
-    expect(await fs.readFile(packagePath, "utf8")).toBe(actualPackage);
+    expect(await fs.readFile(fixture.inventoryCopy, "utf8")).toBe(fixture.actualInventory);
+    expect(await fs.readFile(fixture.packageCopy, "utf8")).toBe(fixture.actualPackage);
+  });
+
+  test("actual CLI rejects baseline advancement before making a request", async () => {
+    const fixture = await cliFixture();
+    const preload = join(fixture.directory, "fetch.ts");
+    const requestMarker = join(fixture.directory, "request");
+    await fs.writeFile(
+      preload,
+      `globalThis.fetch = async () => {
+        await Bun.write(${JSON.stringify(requestMarker)}, "unexpected request");
+        throw new Error("Unexpected fixture request");
+      };`,
+    );
+    const result = runChild(
+      [
+        process.execPath,
+        "--no-env-file",
+        "--preload",
+        preload,
+        join(fixture.directory, "scripts", "check-beads-integration.ts"),
+        "--advance-baseline",
+        candidate,
+      ],
+      fixture.directory,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({
+      kind: "unavailable",
+      error: expect.stringContaining("invalid arguments"),
+    });
+    expect(await fs.exists(requestMarker)).toBeFalse();
+    expect(await fs.readFile(fixture.inventoryCopy, "utf8")).toBe(fixture.actualInventory);
+    expect(await fs.readFile(fixture.packageCopy, "utf8")).toBe(fixture.actualPackage);
   });
 });
