@@ -3,20 +3,14 @@
 ## Commands
 - **Code checks**: `bun run check` (lint, formatting, and TypeScript); use `bun run format` for mechanical formatting.
 - **Tests**: `bun test`
-- **Advisory diagnostics**: `bun run test:coverage` and `bun run health`; neither is a percentage or complexity gate. For planned cleanup, compare the pinned Fallow complexity scan on the exact baseline and candidate before sending the patch to Claude. Share the affected functions and any remaining or newly surfaced hotspots with the reviewer; use the findings to guide inspection, not to require a lower score.
+- **Advisory diagnostics**: `bun run test:coverage` and `bun run health`; neither is a gate.
 - **Package smoke test**: `bun run test:package`
 - **bd contract check** (needs `bd` on PATH): `bun run test:bd-contract`; install a pinned release with `./scripts/install-bd.sh <version> <dir>`
 - **Install deps**: `bun install --frozen-lockfile`. When intentionally changing dependencies, use `bun install` and commit the resulting `bun.lock`.
 
 ## Where truth lives
 
-Start with [`docs/README.md`](docs/README.md). It indexes current documents and their distinct responsibilities.
-
-- **Intended behavior** lives in the canonical specs `openspec/specs/*/spec.md`. Requirements and scenarios change only through an owner-approved OpenSpec change. Editorial fixes to a spec's Purpose are allowed.
-- **Packaged guidance** in `assets/oc-beads/` ships to users and is behavioral, so edit it like source, not like docs.
-- **User docs** are `README.md` (concise onboarding) and `docs/user-guide.md` (details). **Reference facts** about pinned OpenCode interfaces and sources go in `docs/opencode-sdk-contract.md`, and Beads artifact policy goes in `docs/beads-artifact-policy.md`. Neither restates product rules; link the spec requirement instead.
-- **Design rationale** lives in `openspec/changes/archive/`. **Qualification evidence** for the current stable release is indexed in [compatibility evidence](docs/compatibility-evidence.md). Superseded reports stay in Git history; never rewrite old verdicts to sound current. **Live execution status** (claims, progress, acceptance, closure) lives in Beads; do not duplicate mutable status in specs or guides. Dated acceptance records remain evidence.
-- **Disagreements:** specs define intended behavior, not observed upstream facts or execution permission. Correct inaccurate explanatory prose within scope; never rewrite evidence or invent an API to match a spec. If code, SDK facts or test results conflict with the intended behavior, report the precise gap and stop the affected change for disposition. Do not silently change the accepted contract or infer dispatch, publication or activation authority from it.
+Start with the [documentation index](docs/README.md) for the specs, references, and qualification evidence. OpenSpec defines intended behavior; change requirements only through an owner-approved change. Treat packaged `assets/oc-beads/` guidance as behavior. Beads owns execution status. If observations conflict with the spec, report the gap rather than rewriting evidence. A spec or ready Bead does not authorize execution or publication.
 
 ## Code quality
 
@@ -25,15 +19,13 @@ Start with [`docs/README.md`](docs/README.md). It indexes current documents and 
 - Keep simple code inline. Extract a nearby helper for real reuse, a complex boundary, or a concept whose name makes the caller clearer. Don't add wrappers to lower a metric or transplant OpenCode internals.
 - Across production TypeScript, document exported APIs and private helpers with non-obvious behavior using concise JSDoc. Follow the OpenCode GUI SDK convention for function and method docs: use `@param` for each parameter by name, describing its role or constraints without repeating its TypeScript type. Document non-obvious return, error, and side-effect semantics. Use `//` for local rationale, precedence, or invariants; do not narrate obvious control flow. Apply this to new and substantially changed code, not as a drive-by rewrite of untouched files.
 - Before adding complexity for a speculative or vanishingly unlikely race or security edge case, explain the concrete failure mode, likelihood, and complexity cost to the user and get their buy-in. Do not silently expand scope for theoretical robustness.
-- For planned cleanup slices, use Codex with the repo-local [`$code-simplification` skill](.agents/skills/code-simplification/SKILL.md). Invoke it explicitly; if native activation cannot be verified, have Codex read `SKILL.md` directly and record which path was used. The coordinating agent owns scope and acceptance. Before staging substantial code changes, keep the simplification pass bounded to the changed surface, review the diff, and rerun the relevant checks. Keep mechanical formatting separate from changes to behavior.
+- For planned cleanup, use Codex with the [code-simplification skill](.agents/skills/code-simplification/SKILL.md); compare pinned Fallow results before Claude review. The coordinator owns scope and acceptance.
 
 ## Tests
 
-- Decide which test owns each behavior. Test the actual implementation and dispatch path, not a duplicate of its logic. Start with small realistic fixtures and mock external effects, not the behavior being verified. Consolidate overlapping assertions only after identifying the distinct failures each test guards against.
-- Test permission and lifecycle behavior through the registered OpenCode surface. Keep focused native checks for integration assumptions the Bun suite cannot establish. Do not duplicate OpenCode's or Beads' own suites. Prefer deterministic time and explicit synchronization to real sleeps or longer timeouts.
-- Use coverage and complexity findings to guide inspection, not to maximize a score or hit a test-count target. For a refactor, preserve observable behavior and named regressions; do not preserve redundant tests solely to retain a count.
-
-Adapted from OpenCode v2.4.2 [AGENTS.md](https://github.com/anomalyco/opencode/blob/v2.4.2/AGENTS.md) and its [Bun unit-test guidance](https://github.com/anomalyco/opencode/blob/v2.4.2/.opencode/skills/unit-tests/SKILL.md). Use the supported public SDK; upstream monorepo, Effect, GUI, and release conventions are not requirements here.
+- Before adding a test, ask what credible regression its nearest neighbor would miss. If none, add nothing. Extend an existing case when the same behavior needs another input.
+- Exercise the real implementation at the boundary that observes the failure. Mock external effects, not the behavior; assert literal wording only when it is the contract. When moving a contract, name the surviving test and break the behavior once in a disposable copy to verify it fails for the right reason.
+- Test permissions and lifecycle through the registered OpenCode surface. Use focused native checks for what Bun cannot establish; don't retest upstream. Prefer explicit synchronization to sleeps. For timing, subprocess isolation, or Windows flakes, consult the [Bun unit-test guide](https://github.com/anomalyco/opencode/blob/fc31a485317970bcf6be7b431a9830aaef875731/.opencode/skills/unit-tests/SKILL.md).
 
 ## Project Structure
 - `src/plugin.ts` - OpenCode V2 plugin entry point (default export `{ id, setup }`)
@@ -67,59 +59,10 @@ This project-owned policy applies to commands in generated integration blocks to
 - Give a substantive independently owned review one bounded review Bead linked to its planning work and exact candidate. Reuse it through correction/recheck cycles; do not create a ticket per document, invocation, transient retry or minor nit. Record the actual reviewer actor/session, verdict, findings and evidence. Do not invent retroactive claims or timestamps for reviews already performed.
 - Ownership of behavior, rationale/evidence and execution status follows [Where truth lives](#where-truth-lives). Close planning/review from their own evidence and owner acceptance, not from implementation completion. Their closure does not authorize implementation, release or deployment. Readiness alone is never dispatch permission.
 
-## Native harness onboarding
+## Task-specific procedures
 
-- Codex uses the shared `.agents/skills/beads` skill, `.codex/hooks.json` and the enabled native hooks feature. Review/trust the exact repo hook hashes through Codex's normal trust mechanism; do not use a blanket hook-trust bypass. For ordinary orchestrated work, retain user config so its hash-scoped trust records load, while selecting model/effort and assignment authority explicitly. `--ignore-user-config` is for deliberately isolated runs, not proof of complete native hook onboarding.
-- Claude Code uses its installed Beads plugin for the skill, command resources and lifecycle context. When authentication HOME differs from plugin-install HOME, pass `--plugin-dir` for the verified existing plugin directory; do not copy credentials, install duplicate hooks or infer loading from `bd setup claude --check` alone.
-- Verify actual hook/context delivery and one scoped CLI operation in a fresh harness run. Setup checks prove file/config presence, not execution. Full Beads capability remains available; task-specific read/write/claim/closure limits come from the assigned Bead and dispatch. Native hook output and historical memories do not expand those limits or transfer parent acceptance.
-
-## Releasing a New Version
-
-**Triggers**: User says "bump the version", "cut a new release", "release a new version", "let's do a release", or similar.
-
-### Determining the Version
-
-If the user specifies a version number (e.g., "bump to 0.4.0") or bump type (major/minor/patch), use that. Otherwise:
-
-1. Find the current version in `package.json`
-2. Fetch tags from remote: `git fetch origin --tags`
-3. Get commits since last release: `git log v<current>..HEAD --oneline`
-4. **Read the actual diffs** - don't rely solely on commit messages:
-   - `git diff v<current>..HEAD -- src/ assets/` for source and packaged-guidance changes
-5. Apply semver:
-   - **patch** (0.0.x): Bug fixes, dependency updates, and compatibility updates with no breaking changes
-   - **minor** (0.x.0): New features, new commands, non-breaking enhancements
-   - **major** (x.0.0): Breaking changes to plugin API or behavior
-
-### Files to Update
-
-1. **`package.json`** - Update `"version"` field
-2. **`CHANGELOG.md`**:
-   - Move content from `## [Unreleased]` to new version section
-   - Add new version heading: `## [X.Y.Z]`
-   - Update `[unreleased]` compare link at bottom to compare from new version
-   - Add new version release link at the end of the reference links list
-3. **`README.md`** - Update version in the installation example JSON (also the options example in `docs/user-guide.md`)
-
-### Qualification evidence retention
-
-Before cutting the release, update [compatibility evidence](docs/compatibility-evidence.md) to list only the original validations needed for the stable release being prepared. Record exact tested configurations and exclusions; replace a receipt only when a newer validation covers the same claim. Keep receipts at immutable Git revisions, not as duplicate reports in the live `docs/` tree. Remove superseded drafts, reviews, and reports from the live tree and repair affected links and docs checks. Keep active runbooks, collector inputs, and actionable upgrade notes.
-
-### Commit Convention
-
-Use this exact format:
-```
-:bookmark: bump version X.Y.Z -> A.B.C
-```
-
-### Checklist
-
-- [ ] Version and installation examples agree
-- [ ] Current qualification evidence reconciled and superseded artifacts removed
-- [ ] CHANGELOG has actual changes listed (not empty)
-- [ ] CHANGELOG links point to correct versions
-- [ ] Single commit with all version bump changes
-- [ ] User will cut the GitHub release after merge
+- When setting up or diagnosing a contributor harness, follow [native harness onboarding](docs/README.md#native-harness-onboarding). Setup and hook delivery are not execution authority.
+- For an owner-requested release, use the [release checklist](docs/releasing.md). The owner cuts the GitHub release after merge; merging alone does not publish.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:bacef91e -->
 ## Issue Tracking with bd (beads)
