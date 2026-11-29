@@ -309,37 +309,23 @@ describe("continuity adapter (plugin fixtures, not host qualification)", () => {
       expect(f.bd.mock.calls.filter(([, args]) => args[0] === "update")).toHaveLength(1);
     }
   });
-  test("batch get preserves per-ID failures; rechecks before the next child spawn", async () => {
+  test("batch get requests one approval for both IDs and rechecks location before the next spawn", async () => {
     const f = fixture();
-    f.bd.mockImplementation(async (_cwd, args) => {
-      if (args[0] === "version") return "1.3.1";
-      if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
-      if (args[1] === "task-2") throw new PrimeProcessError(1, "not found", "bd show");
-      return JSON.stringify([{ ...row, id: args[1] }]);
-    });
-    expect((await f.execute("get", { ids: ["task-1", "task-2"] })).output).toMatchObject({
-      status: "acknowledged",
-      complete: false,
-      failed: [{ id: "task-2", detail: expect.stringContaining("not found") }],
-    });
-    expect(f.permission.mock.calls).toHaveLength(1);
-    expect((f.permission.mock.calls[0]![0] as { resources: string[] }).resources).toEqual([
-      "bd show task-1 --json --sandbox",
-      "bd show task-2 --json --sandbox",
-    ]);
-    expect((await f.execute("get", { ids: ["task-2"] })).output).toMatchObject({
-      status: "failed",
-      target: ["task-2"],
-    });
     f.bd.mockImplementation(async (_cwd, args) => {
       if (args[0] === "version") return "1.3.1";
       if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
       f.move("/moved");
       return JSON.stringify([row]);
     });
-    const before = f.bd.mock.calls.filter(([, a]) => a[0] === "show").length;
     await expect(f.execute("get", { ids: ["task-1", "task-2"] })).rejects.toThrow("location");
-    expect(f.bd.mock.calls.filter(([, a]) => a[0] === "show")).toHaveLength(before + 1);
+    expect(f.permission).toHaveBeenCalledTimes(1);
+    expect((f.permission.mock.calls[0]![0] as { resources: string[] }).resources).toEqual([
+      "bd show task-1 --json --sandbox",
+      "bd show task-2 --json --sandbox",
+    ]);
+    expect(f.bd.mock.calls.filter(([, args]) => args[0] === "show").map(([, args]) => args)).toEqual([
+      ["show", "task-1", "--json", "--sandbox"],
+    ]);
   });
   test("batch get preserves its serialized result and exact show sequence", async () => {
     const f = fixture();
@@ -380,6 +366,10 @@ describe("continuity adapter (plugin fixtures, not host qualification)", () => {
     expect(f.bd.mock.calls.filter(([, args]) => args[0] === "show").map(([, args]) => args)).toEqual(
       [...partial, ...allFailed].map((id) => ["show", id, "--json", "--sandbox"]),
     );
+    expect((await f.execute("get", { ids: ["missing"] })).output).toMatchObject({
+      status: "failed",
+      target: ["missing"],
+    });
   });
   test("find and edges distinguish bounded, unknown and failed data", async () => {
     const f = fixture();
@@ -623,7 +613,8 @@ describe("continuity adapter (plugin fixtures, not host qualification)", () => {
       f.move("/elsewhere");
     });
     await expect(f.execute("get", { ids: ["task-1"] })).rejects.toThrow("location");
-    expect(f.bd.mock.calls.some(([, args]) => args[0] === "recall")).toBeFalse();
+    expect(f.bd.mock.calls.map(([, args]) => args[0])).not.toContain("update");
+    expect(f.bd.mock.calls.map(([, args]) => args[0])).not.toContain("show");
   });
 
   test("typed calls ignore stale, missing and different witnesses", async () => {
