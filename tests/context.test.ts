@@ -75,23 +75,23 @@ describe("context controller", () => {
     const held = fixture({ guard: { kind: "unsupported", installed: "1.3.0" } });
     expect(await held.controller.systemFor("s1", "build", typed)).not.toContain("direct shell");
   });
-  test("distinguishes missing, withheld, failed and intentionally empty context", async () => {
-    const missing = fixture({ guard: { kind: "uninitialized" } });
-    await missing.controller.systemFor("s1", "build");
-    expect(missing.controller.statusFor("s1", "primary")).toBe("missing");
-    const held = fixture({ guard: { kind: "unsupported", installed: "1.3.0" } });
-    await held.controller.systemFor("s1", "build");
-    expect(held.controller.statusFor("s1", "primary")).toBe("withheld");
-    const failed = fixture({
-      prime: async () => {
-        throw new Error("failure");
+  test.each([
+    ["the workspace is uninitialized", { guard: { kind: "uninitialized" } }, "missing"],
+    ["the CLI is unsupported", { guard: { kind: "unsupported", installed: "1.3.0" } }, "withheld"],
+    [
+      "prime rejects",
+      {
+        prime: async (): Promise<string> => {
+          throw new Error("failure");
+        },
       },
-    });
-    await failed.controller.systemFor("s1", "build");
-    expect(failed.controller.statusFor("s1", "primary")).toBe("failed");
-    const empty = fixture({ prime: async () => "" });
-    await empty.controller.systemFor("s1", "build");
-    expect(empty.controller.statusFor("s1", "primary")).toBe("empty");
+      "failed",
+    ],
+    ["prime returns no text", { prime: async (): Promise<string> => "" }, "empty"],
+  ] as const)("reports context status when %s", async (_label, options, expectedStatus) => {
+    const { controller } = fixture(options);
+    await controller.systemFor("s1", "build");
+    expect(controller.statusFor("s1", "primary")).toBe(expectedStatus);
   });
 
   test("aborts stale loads on invalidation and unload without leaking a late result", async () => {
