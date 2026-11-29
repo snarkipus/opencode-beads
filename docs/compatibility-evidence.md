@@ -4,7 +4,7 @@ This page summarizes native checks supporting the compatibility listed in the
 [README](../README.md). Admission and qualification are separate: the ranges in
 the README do not mean every patch was tested. Each report identifies the
 candidate and exact environment it exercised; these are not new runs against
-later refactors.
+later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

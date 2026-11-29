@@ -41,7 +41,7 @@ The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/action
 
    ```json
    {
-     "plugins": ["@snarkipus/opencode-beads@2.4.1"]
+     "plugins": ["@snarkipus/opencode-beads@2.5.0"]
    }
    ```
 
