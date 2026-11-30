@@ -5,5 +5,5 @@
 
 ## 2. Separately authorized qualification and release
 
-- [ ] 2.1 Run all six native cases in a disposable profile with an approved route; retain results and cleanup receipts. Stop on blocked or failed qualification.
+- [x] 2.1 Run all six native cases in a disposable profile with an approved route; retain results and cleanup receipts. Stop on blocked or failed qualification.
 - [ ] 2.2 Following a pass, reconcile evidence, review marker, release documentation and canonical spec; recheck the final archive and obtain final Opus 5.5 review. Publication is separately authorized.

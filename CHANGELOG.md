@@ -18,9 +18,19 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.1]
+
 ### Added
 
-- The 2.5.1 source candidate admits exact stable OpenCode 2.4.3 alongside the existing host range. Native qualification is pending.
+- Admit exact stable OpenCode 2.4.3 alongside stable 2.3.x and exact 2.4.1 and 2.4.2. Other 2.4.x versions remain unadmitted.
+
+### Changed
+
+- Advance the reviewed OpenCode baseline to 2.4.3 after tagged-source review, exact SDK checks, and a bounded six-case native canary.
+
+### Fixed
+
+- Keep recorded Beads version differences informational instead of counting them as health warnings. Omit the remote-history caveat from ordinary diagnostics while keeping it in details and preserving explicit remote-probe refusal ([#68](https://github.com/snarkipus/opencode-beads/pull/68)).
 
 ## [2.5.0]
 
@@ -459,7 +469,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.0...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.1
 [2.5.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.0
 [2.4.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.4.1
 [2.4.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.4.0

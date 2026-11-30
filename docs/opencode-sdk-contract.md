@@ -47,9 +47,9 @@ The daily/manual [`beads-contract` workflow](../.github/workflows/beads-contract
 has an independent OpenCode stable-release job alongside the existing Beads checks.
 Its human-reviewed release baseline is [`.github/opencode-reviewed-version`](../.github/opencode-reviewed-version),
 not the development SDK pin or a claim of native-host qualification.
-The initial 2.2.7 review covers tagged source and SDK compatibility only; it
-claims no additional native-host/model qualification. Assessment evidence and
-check results belong in Beads, not this standing reference.
+The initial 2.2.7 review covered tagged source and SDK compatibility only. The
+2.4.3 marker advances the tagged-source review baseline; the separate bounded
+native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-243-native-qualification).
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.
