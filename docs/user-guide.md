@@ -186,6 +186,7 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | OpenCode (2.4.0) | `>=2.3.0 <2.4` or `2.4.1` | [Compatibility evidence](compatibility-evidence.md): exact 2.4.1; retains the 2.3.0 baseline |
 | OpenCode (2.4.1) | `>=2.3.0 <2.4`, `2.4.1`, or `2.4.2` | [Compatibility evidence](compatibility-evidence.md): exact 2.4.2; retains prior evidence |
 | OpenCode (2.5.0) | `>=2.3.0 <2.4`, `2.4.1`, or `2.4.2` | Retains the [2.3.0, 2.4.1, and 2.4.2 host receipts](compatibility-evidence.md); no new live-host run |
+| OpenCode (2.5.1 candidate) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, or `2.4.3` | Local source only; native qualification pending |
 | OpenCode (stable 1.0.2 historical) | 2.0.26 | 2.0.26 |
 | `bd` CLI | 1.3.1 through 1.x | 1.3.4 |
 | Bun (OpenCode host runtime) | >=1.3.14 | 1.4.2 |

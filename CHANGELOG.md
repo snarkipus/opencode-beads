@@ -18,6 +18,10 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+### Added
+
+- The 2.5.1 source candidate admits exact stable OpenCode 2.4.3 alongside the existing host range. Native qualification is pending.
+
 ## [2.5.0]
 
 ### Added

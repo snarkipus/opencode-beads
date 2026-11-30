@@ -6,6 +6,8 @@ the README do not mean every patch was tested. Each report identifies the
 candidate and exact environment it exercised; these are not new runs against
 later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
+The local 2.5.1 candidate admits exact stable OpenCode 2.4.3; no native or model-backed qualification has been run for that candidate. The published 2.5.0 admission range is unchanged.
+
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | 2.3.0               | Native delegation, report freshness, Stop and Code Mode reads.                                                 | [2.3.0](https://github.com/snarkipus/opencode-beads/blob/592177b194ac8d9d3a1d3c2a0cd2b5cd44d9c67c/docs/opencode-23-qualification-xwq.md) |

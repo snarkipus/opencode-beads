@@ -1,7 +1,7 @@
 ## 1. Local preparation
 
-- [ ] 1.1 Update the exact runtime and peer selector, version and boundary cases; preserve the SDK pin and CLI floor.
-- [ ] 1.2 Run ordinary and exact SDK verification and smoke the packed candidate; retain its hash.
+- [x] 1.1 Update the exact runtime and peer selector, version and boundary cases; preserve the SDK pin and CLI floor.
+- [x] 1.2 Run ordinary and exact SDK verification and smoke the packed candidate; retain its hash.
 
 ## 2. Separately authorized qualification and release
 

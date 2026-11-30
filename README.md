@@ -17,7 +17,8 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The plugin does not register on unsupported OpenCode versions.
+The plugin does not register on unsupported OpenCode versions. The table and install pin below describe the published release.
+The unreleased source candidate admits exact stable OpenCode `2.4.3` in addition to the published host range; native qualification is pending.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |

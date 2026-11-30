@@ -44,7 +44,6 @@ const manifest = (await Bun.file("package.json").json()) as {
 const sdk = "@opencode/plugin";
 const peerRange = manifest.peerDependencies[sdk] ?? "";
 const developmentVersion = manifest.devDependencies[sdk] ?? "";
-const packageIdentity = `${manifest.name}@${manifest.version}`;
 const repository = "https://github.com/snarkipus/opencode-beads";
 
 // The pinned Bun runtime provides Markdown rendering, which the older pinned type package omits.
@@ -125,6 +124,12 @@ function document(file: string) {
   return markdown;
 }
 
+const publishedVersion = document("CHANGELOG.md")
+  .headings.map((heading) => heading.replace(/^\[([^\]]+)\]$/, "$1"))
+  .find((heading) => /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(heading));
+if (!publishedVersion) throw new Error("CHANGELOG.md must identify the latest published version");
+const publishedPackageIdentity = `${manifest.name}@${publishedVersion}`;
+
 function expectLinks(file: string, destinations: readonly string[]) {
   for (const destination of destinations) {
     const { links } = document(file);
@@ -198,10 +203,13 @@ describe("documentation integrity", () => {
     ]);
   });
 
-  test("copyable installation and options examples match the package manifest", async () => {
+  test("copyable installation and options examples pin the latest published release", async () => {
     for (const [file, plugin] of [
-      ["README.md", packageIdentity],
-      ["docs/user-guide.md", expect.objectContaining({ package: packageIdentity, options: expect.any(Object) })],
+      ["README.md", publishedPackageIdentity],
+      [
+        "docs/user-guide.md",
+        expect.objectContaining({ package: publishedPackageIdentity, options: expect.any(Object) }),
+      ],
     ] as const) {
       const examples: unknown[] = document(file)
         .codeBlocks.filter(({ language }) => language?.toLowerCase() === "json")
@@ -209,14 +217,14 @@ describe("documentation integrity", () => {
       const config = examples.find(
         (example) => typeof example === "object" && example !== null && "plugins" in example,
       );
-      expect(config, `${file} must contain a JSON plugin config with the current pin`).toHaveProperty("plugins", [
+      expect(config, `${file} must contain a JSON plugin config with the published pin`).toHaveProperty("plugins", [
         plugin,
       ]);
       expect(config).not.toHaveProperty("plugin");
       const text = await Bun.file(file).text();
       for (const occurrence of text.split(`${manifest.name}@`).slice(1)) {
         const pin = occurrence.match(/^\d+\.\d+\.\d+(?:-[\w.-]+)?/)?.[0];
-        if (pin) expect(pin, `${file} package pin`).toBe(manifest.version);
+        if (pin) expect(pin, `${file} package pin`).toBe(publishedVersion);
       }
     }
   });
@@ -226,15 +234,27 @@ describe("documentation integrity", () => {
     expect(peerRange).toBe(SUPPORTED_OPENCODE_RANGE);
   });
 
-  test("current user-facing OpenCode ranges and Beads values match the manifest", () => {
-    for (const [file, component] of [
-      ["README.md", "OpenCode"],
-      ["docs/user-guide.md", `OpenCode (${manifest.version})`],
-    ] as const) {
+  test("published and candidate OpenCode ranges are distinct when the manifest is unreleased", () => {
+    const readRange = (file: string, component: string) => {
       const [, range = ""] = compatibilityRow(file, component);
-      const alternatives = range.split(/\s*\|\|\s*|\s*,\s*(?:or\s+)?|\s+or\s+/i).map((piece) => piece.trim());
-      expect(alternatives.sort(), `${file} current OpenCode range`).toEqual(peerRange.split(" || ").sort());
+      return range
+        .split(/\s*\|\|\s*|\s*,\s*(?:or\s+)?|\s+or\s+/i)
+        .map((piece) => piece.trim())
+        .sort();
+    };
+    const guide = "docs/user-guide.md";
+    const publishedRange = readRange(guide, `OpenCode (${publishedVersion})`);
+    expect(readRange("README.md", "OpenCode")).toEqual(publishedRange);
+    const candidateComponent = `OpenCode (${manifest.version}${manifest.version === publishedVersion ? "" : " candidate"})`;
+    expect(readRange(guide, candidateComponent)).toEqual(peerRange.split(" || ").sort());
+    if (manifest.version !== publishedVersion) {
+      expect(publishedRange).not.toContain("2.4.3");
+      expect(compatibilityRow(guide, candidateComponent)[2]).toContain("native qualification pending");
+    }
+  });
 
+  test("user-facing Beads values match the manifest", () => {
+    for (const file of ["README.md", "docs/user-guide.md"]) {
       const [, supported = "", baseline = ""] = compatibilityRow(file, "bd CLI");
       const versions = /\b\d+\.\d+\.\d+\b/g;
       expect(supported.match(versions), `${file} Beads supported minimum`).toEqual([manifest.beads.minimum]);
@@ -261,8 +281,8 @@ describe("documentation integrity", () => {
     expect(new Set(releases.map((heading) => heading.toLowerCase())).size).toBe(releases.length);
     const headingsWithLinks = [...html.matchAll(/<h[1-6]>\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*<\/h[1-6]>/g)];
     for (const [label, destination] of [
-      ["Unreleased", `${repository}/compare/v${manifest.version}...HEAD`],
-      [manifest.version, `${repository}/releases/tag/v${manifest.version}`],
+      ["Unreleased", `${repository}/compare/v${publishedVersion}...HEAD`],
+      [publishedVersion, `${repository}/releases/tag/v${publishedVersion}`],
     ] as const) {
       const links = headingsWithLinks
         .filter(([, , heading = ""]) => plainText(heading).toLowerCase() === label.toLowerCase())
