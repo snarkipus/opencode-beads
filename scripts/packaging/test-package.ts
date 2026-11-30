@@ -282,8 +282,9 @@ try {
    * Exercise the installed public setup without dependency injection, using fresh local
    * registries. Dispose the captured registrations before returning the observations.
    * @param options Configuration passed through the public setup context.
+   * @param hostVersion OpenCode version reported by the fixture.
    */
-  async function exercisePackedSetup(options: Record<string, unknown>) {
+  async function exercisePackedSetup(options: Record<string, unknown>, hostVersion = "2.3.0") {
     const registeredHooks: string[] = [];
     const requestHooks = new Map<string, (event: SessionContext) => Promise<void> | void>();
     const tools: Info[] = [];
@@ -320,7 +321,7 @@ try {
     let invoking = false;
     let diagnosticReads = 0;
     const cleanup = await (plugin!.setup as (ctx: unknown) => Promise<unknown>)({
-      app: { name: "OpenCode", version: "2.3.0", channel: "stable" },
+      app: { name: "OpenCode", version: hostVersion, channel: "stable" },
       location: { directory: consumerDir, project: { directory: consumerDir } },
       options,
       agent: {
@@ -702,7 +703,7 @@ try {
   }
 
   // Replay the full setup, invocation and disposal sequence for each option set.
-  const vanilla = await exercisePackedSetup({});
+  const vanilla = await exercisePackedSetup({}, "2.4.3");
   if (vanilla.registeredHooks.join(",") !== "context,compaction") {
     throw new Error(`Packed plugin registered unexpected session hooks: ${vanilla.registeredHooks.join(",")}`);
   }

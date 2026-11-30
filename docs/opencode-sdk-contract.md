@@ -11,7 +11,7 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2`, and
+- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3`, and
   `2.3.0` for development typing only. The only import is
   `import type { Plugin } from "@opencode/plugin"`, so the package installs
   nothing from OpenCode and runs on the host's runtime.
@@ -47,9 +47,9 @@ The daily/manual [`beads-contract` workflow](../.github/workflows/beads-contract
 has an independent OpenCode stable-release job alongside the existing Beads checks.
 Its human-reviewed release baseline is [`.github/opencode-reviewed-version`](../.github/opencode-reviewed-version),
 not the development SDK pin or a claim of native-host qualification.
-The initial 2.2.7 review covers tagged source and SDK compatibility only; it
-claims no additional native-host/model qualification. Assessment evidence and
-check results belong in Beads, not this standing reference.
+The initial 2.2.7 review covered tagged source and SDK compatibility only. The
+2.4.3 marker advances the tagged-source review baseline; the separate bounded
+native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-243-native-qualification).
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.
@@ -91,7 +91,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).

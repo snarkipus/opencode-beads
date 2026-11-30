@@ -17,11 +17,11 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The plugin does not register on unsupported OpenCode versions.
+The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.5.1. Admission does not mean every host patch was tested.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
-| OpenCode | `>=2.3.0 <2.4`, `2.4.1`, or `2.4.2` | [Compatibility evidence](docs/compatibility-evidence.md) |
+| OpenCode | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, or `2.4.3` | [Compatibility evidence](docs/compatibility-evidence.md) |
 | `bd` CLI | 1.3.1 through 1.x | 1.3.4 baseline |
 
 The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/actions/workflows/beads-contract.yml) checks the latest stable Beads CLI contract plus tests, typecheck, and packaged fixture smoke against newest stable OpenCode's exact published SDK. New releases are flagged for human review even if checks pass. Live-host qualification is separate; see [compatibility evidence](docs/compatibility-evidence.md) and [Compatibility](docs/user-guide.md#compatibility).
@@ -41,7 +41,7 @@ The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/action
 
    ```json
    {
-     "plugins": ["@snarkipus/opencode-beads@2.5.0"]
+     "plugins": ["@snarkipus/opencode-beads@2.5.1"]
    }
    ```
 

@@ -184,11 +184,26 @@ describe("release artifact identity", () => {
     if ((capstoneArchive !== undefined || capstoneSha256 !== undefined) && (!capstoneArchive || !capstoneSha256)) {
       throw new Error("CAPSTONE_ARCHIVE and CAPSTONE_SHA256 must be provided together");
     }
-    const prepared =
-      capstoneArchive && capstoneSha256
-        ? await verifyReleaseArchive(projectDirectory, capstoneArchive, capstoneSha256)
-        : await prepareReleaseArchive(projectDirectory, `v${packageManifest.version}`, join(root, "out"));
     const archiveName = `${packageManifest.name.slice(1).replace("/", "-")}-${packageManifest.version}.tgz`;
+    const tag = `v${packageManifest.version}`;
+    const output = join(root, "out");
+    const changelog = await fs.readFile(join(projectDirectory, "CHANGELOG.md"), "utf8");
+    const hasReleaseHeading = changelog.split(/\r?\n/).includes(`## [${packageManifest.version}]`);
+    if (!hasReleaseHeading) {
+      await expect(prepareReleaseArchive(projectDirectory, tag, output)).rejects.toThrow("has no release heading");
+      expect(await fs.exists(output)).toBeFalse();
+    }
+    const prepared = await (async () => {
+      if (capstoneArchive && capstoneSha256) {
+        return verifyReleaseArchive(projectDirectory, capstoneArchive, capstoneSha256);
+      }
+      if (hasReleaseHeading) return prepareReleaseArchive(projectDirectory, tag, output);
+      // An unreleased manifest can be packed and inspected without changing publication metadata.
+      await fs.mkdir(output);
+      const pack = await run(["bun", "pm", "pack", "--destination", output, "--quiet"], projectDirectory);
+      expect(pack.code, pack.stderr).toBe(0);
+      return inspectReleaseArchive(projectDirectory, join(output, archiveName));
+    })();
     expect(basename(prepared.path)).toBe(archiveName);
     expect(prepared.sha256).toMatch(/^[a-f0-9]{64}$/);
 
