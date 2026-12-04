@@ -1,7 +1,7 @@
 ## 1. Prepare the candidate
 
-- [ ] 1.1 Apply the assessed test-only fixture correction. Verify tests, typecheck and package smoke against exact SDKs 2.4.3 and 2.4.4; retain the pinned-floor regression suite.
-- [ ] 1.2 Extend candidate registration, diagnostics and optional SDK peer admission to exact stable 2.4.4. Verify registration and diagnostics use the same selector, prior admissions, refusal of unlisted versions and prereleases, and package smoke through the new admitted path. Freeze the candidate archive and record its identity.
+- [x] 1.1 Apply the assessed test-only fixture correction. Verify tests, typecheck and package smoke against exact SDKs 2.4.3 and 2.4.4; retain the pinned-floor regression suite.
+- [x] 1.2 Extend candidate registration, diagnostics and optional SDK peer admission to exact stable 2.4.4. Verify registration and diagnostics use the same selector, prior admissions, refusal of unlisted versions and prereleases, and package smoke through the new admitted path. Freeze the candidate archive and record its identity.
 
 ## 2. Qualify and reconcile
 
