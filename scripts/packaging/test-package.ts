@@ -514,6 +514,8 @@ try {
       const status = JSON.parse(snapshot.instructions.split("\nDetails: ")[1]!.split("\n")[0]!);
       if (status.plugin?.name !== manifest.name || status.plugin?.version !== manifest.version)
         throw new Error("Packed diagnostics did not identify the loaded package");
+      if (status.host !== hostVersion || status.admission !== manifest.peerDependencies["@opencode/plugin"])
+        throw new Error("Packed diagnostics did not report the observed host and package admission selector");
       if (
         !snapshot.instructions.includes(`PATH: \`${status.guard?.workspace?.repoRoot ?? "not observed"}\``) ||
         !snapshot.instructions.endsWith(reportFooter)
@@ -703,7 +705,7 @@ try {
   }
 
   // Replay the full setup, invocation and disposal sequence for each option set.
-  const vanilla = await exercisePackedSetup({}, "2.4.3");
+  const vanilla = await exercisePackedSetup({}, "2.4.4");
   if (vanilla.registeredHooks.join(",") !== "context,compaction") {
     throw new Error(`Packed plugin registered unexpected session hooks: ${vanilla.registeredHooks.join(",")}`);
   }

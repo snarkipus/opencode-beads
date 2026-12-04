@@ -140,7 +140,7 @@ Selected workflows SHALL preserve the user's requested execution scope, distingu
 
 ### Requirement: Explicit native availability and fallback
 
-The integration SHALL target bounded qualification on exact OpenCode 2.3.0, 2.4.1, 2.4.2, and 2.4.3. Registration and diagnostics SHALL share `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3` as the stable host selector and report refusal outside it. Admission SHALL NOT imply measured compatibility. The integration SHALL preserve existing pins and SHALL NOT retain a 2.1 compatibility layer or silently migrate installations. Publication remains separately authorized.
+The integration SHALL target bounded qualification on exact OpenCode 2.3.0, 2.4.1, 2.4.2, 2.4.3, and 2.4.4. Registration and diagnostics SHALL share `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4` as the stable host selector and report refusal outside it. Admission SHALL NOT imply measured compatibility. The integration SHALL preserve existing pins and SHALL NOT retain a 2.1 compatibility layer or silently migrate installations. Publication remains separately authorized.
 
 #### Scenario: A different host version is considered
 

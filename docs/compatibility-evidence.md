@@ -6,7 +6,7 @@ the README do not mean every patch was tested. Each report identifies the
 candidate and exact environment it exercised; these are not new runs against
 later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
-The 2.5.1 release candidate adds bounded native evidence for exact stable OpenCode 2.4.3 and carries forward the historical receipts below. Plugin 2.5.0 does not admit 2.4.3.
+The 2.5.2 release candidate adds bounded native evidence for exact stable OpenCode 2.4.4 and carries forward the historical receipts below. Published plugin 2.5.1 does not admit 2.4.4.
 
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,6 +18,21 @@ The 2.3.0 run deferred repeated idle reports with outstanding work. The historic
 canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not an
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
+
+## OpenCode 2.4.4 native qualification
+
+All six cases passed on Linux on exact native OpenCode 2.4.4 with Beads 1.3.4 and `openai/gpt-6.2-sol` (medium). The probe loaded the unpacked frozen candidate from local source commit `05dc033621264ae9afb8e744d346e36e38acb877` (SHA-256 `4ef6a29dc99a5b500215f3cc25108249014889cb7dfbd4f204b50fbf5a7173da`). That candidate carried version 2.5.1 internally but was not the published 2.5.1 package.
+
+| Case | Observed result |
+| --- | --- |
+| Registration | 30 commands, task agent, skill and diagnostics readback on the private host. |
+| Typed read | Native Code Mode `beads.get` matched independent CLI readback; the synthetic issue was unchanged. |
+| Denied write | The typed note hit native permission denial and did not change the issue. |
+| Stop and late approval | Stop interrupted the permission wait; the late reply returned HTTP 204 without a write, resumed tool or saved approval. |
+| Reopen and replay | A new process reopened the session; the request observer saw one restored snapshot, one compact invocation and Beads context. The same request used the OpenAI subscription Codex Responses API over WebSocket (`response.create`), with matching native assistant route and a returned first token. |
+| Child handoff | The native parent received the linked `beads-task-agent` completion report; this does not prove a subsequent parent inference. |
+
+The run used a dedicated, previously authenticated qualification profile, a synthetic store and private loopback listeners. Both owned server groups and listeners were verified closed. These checks do not cover other host patches or provider routes, compaction, interruption of a running `bd` process, or migrations of operator data. The 2.5.2 archive retains the native-tested runtime and packaged assets; only the packed README and package version metadata change. The final archive is smoke-tested separately, not a second native run.
 
 ## OpenCode 2.4.3 native qualification
 

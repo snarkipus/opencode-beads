@@ -11,13 +11,14 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3`, and
+- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4`, and
   `2.3.0` for development typing only. The only import is
   `import type { Plugin } from "@opencode/plugin"`, so the package installs
   nothing from OpenCode and runs on the host's runtime.
 - Pinned host source for 2.3.0: `anomalyco/opencode` [`a6b15d33daf6ab7d35569f6d711fdb630b9f04e7`](https://github.com/anomalyco/opencode/tree/a6b15d33daf6ab7d35569f6d711fdb630b9f04e7).
 - Pinned host source for 2.4.1: `anomalyco/opencode` [`6f0514052a3c859894ad01bb14cc14dda1e44b96`](https://github.com/anomalyco/opencode/tree/6f0514052a3c859894ad01bb14cc14dda1e44b96).
 - Pinned host source for 2.4.2: `anomalyco/opencode` [`fc31a485317970bcf6be7b431a9830aaef875731`](https://github.com/anomalyco/opencode/tree/fc31a485317970bcf6be7b431a9830aaef875731).
+- Pinned host source for 2.4.4: `anomalyco/opencode` [`5b84793faccfc258d866080ae3d9bdc3586c6ae9`](https://github.com/anomalyco/opencode/tree/5b84793faccfc258d866080ae3d9bdc3586c6ae9).
 - See [compatibility evidence](compatibility-evidence.md) for exact native runs and their limits. SDK and fixture checks alone do not establish native behavior.
 - Earlier host source for 2.2.6: `anomalyco/opencode`
   [`dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06`](https://github.com/anomalyco/opencode/tree/dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06).
@@ -48,8 +49,8 @@ has an independent OpenCode stable-release job alongside the existing Beads chec
 Its human-reviewed release baseline is [`.github/opencode-reviewed-version`](../.github/opencode-reviewed-version),
 not the development SDK pin or a claim of native-host qualification.
 The initial 2.2.7 review covered tagged source and SDK compatibility only. The
-2.4.3 marker advances the tagged-source review baseline; the separate bounded
-native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-243-native-qualification).
+2.4.4 marker advances the tagged-source review baseline; the separate bounded
+native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-244-native-qualification).
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.
@@ -91,7 +92,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).

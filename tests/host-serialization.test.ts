@@ -19,6 +19,8 @@ import {
 } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
 
+const textPart = (text: string) => ({ type: "text" as const, text });
+
 test("actual Responses serialization retains mixed workflow and legacy instructions once on native replay", async () => {
   const f = createHost();
   const c = commandFixture(f);
@@ -83,16 +85,16 @@ test("actual Responses serialization retains mixed workflow and legacy instructi
       const metadata: StoredUserMessage["metadata"] =
         stem === "sync" ? { ocBeadsSync: snapshot, foreign: true } : { ocBeadsWorkflow: snapshot, foreign: true };
       stored.push(storedUserMessage(messageID, String(sent.text), metadata));
-      projected.push(Message.make({ id: messageID, role: "user", content: content.map((text) => Message.text(text)) }));
+      projected.push(Message.make({ id: messageID, role: "user", content: content.map((text) => textPart(text)) }));
       expected.push(
         Message.make({
           id: messageID,
           role: "user",
-          content: [snapshot.instructions, ...content].map((text) => Message.text(text)),
+          content: [snapshot.instructions, ...content].map((text) => textPart(text)),
         }),
       );
       if (index === 0) {
-        const assistant = Message.make({ role: "assistant", content: Message.text("interleaved assistant") });
+        const assistant = Message.make({ role: "assistant", content: textPart("interleaved assistant") });
         projected.push(assistant);
         expected.push(assistant);
       }

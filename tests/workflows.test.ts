@@ -13,6 +13,8 @@ import inventory from "../docs/claude-code-integration-inventory.json";
 import { DIAGNOSTICS_HELP } from "../src/diagnostics";
 import { createBeadsCommands, expandBeadsWorkflowContext, loadBeadsSkill, WORKFLOWS } from "../src/workflows";
 
+const textPart = (text: string) => ({ type: "text" as const, text });
+
 type NativePrompt = Parameters<Plugin.Context["session"]["prompt"]>[0];
 type StoredSessionMessage = Awaited<ReturnType<Plugin.Context["session"]["context"]>>[number];
 type StoredUserMessage = Extract<StoredSessionMessage, { type: "user" }>;
@@ -271,11 +273,11 @@ describe("expandBeadsWorkflowContext replay", () => {
       });
       const history = [unrelated, stored];
       const before = JSON.stringify(history);
-      const projected = [Message.text(`${text} (prompt hook edit)`), Message.text("prepared skill/file content")];
+      const projected = [textPart(`${text} (prompt hook edit)`), textPart("prepared skill/file content")];
       const request = Message.make({ id: stored.id, role: "user", content: projected });
       const originalRequest = JSON.stringify(request);
       const messages = [request];
-      const expected = [{ id: stored.id, role: "user" as const, content: [Message.text(instructions), ...projected] }];
+      const expected = [{ id: stored.id, role: "user" as const, content: [textPart(instructions), ...projected] }];
 
       expect(expandBeadsWorkflowContext(messages, history)).toBeFalse();
       expect(messages).toEqual(expected);

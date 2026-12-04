@@ -1,6 +1,6 @@
 ## Why
 
-At proposal time, the selector rejected stable OpenCode 2.4.3 before registration. Exact SDK checks had passed; native qualification was still outstanding. See [compatibility evidence](../../../docs/compatibility-evidence.md#opencode-243-native-qualification) for the subsequently accepted native run.
+At proposal time, the selector rejected stable OpenCode 2.4.3 before registration. Exact SDK checks had passed; native qualification was still outstanding. See [compatibility evidence](../../../../docs/compatibility-evidence.md#opencode-243-native-qualification) for the subsequently accepted native run.
 
 ## What Changes
 

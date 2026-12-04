@@ -12,6 +12,8 @@ import {
 } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
 
+const textPart = (text: string) => ({ type: "text" as const, text });
+
 test("registered mixed workflow and legacy hooks expand replay once before location/eligibility returns", async () => {
   const f = createHost();
   const c = commandFixture(f);
@@ -48,7 +50,7 @@ test("registered mixed workflow and legacy hooks expand replay once before locat
       Message.make({
         id: messageID,
         role: "user",
-        content: [Message.text(String(sent.text)), Message.text("native prepared attachment/skill + hook edit")],
+        content: [textPart(String(sent.text)), textPart("native prepared attachment/skill + hook edit")],
       }),
     );
   }
@@ -158,8 +160,8 @@ test("restores a saved workflow by ID from native context after the SDK projects
 
   expect(order).toEqual(["location", "context"]);
   expect(context).toHaveBeenCalledTimes(1);
-  expect(event.messages?.[0]?.content[0]).toEqual(Message.text(workflow.instructions));
-  expect(event.messages?.[0]?.content[1]).toEqual(Message.text(String(sent.text)));
+  expect(event.messages?.[0]?.content[0]).toEqual(textPart(workflow.instructions));
+  expect(event.messages?.[0]?.content[1]).toEqual(textPart(String(sent.text)));
   expect(c.prompt.mock.calls.at(-1)![0].delivery).toBe("queue");
   await cleanup();
 });
