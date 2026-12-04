@@ -177,7 +177,7 @@ describe("release artifact identity", () => {
     await expect(validateReleaseMetadata(modifiedRemoval, "v1.2.3")).rejects.toThrow("references @scope/package@0.8.0");
   });
 
-  test("checks the local or supplied archive digest, inventory, and npm pack report", async () => {
+  async function checkArchiveIdentity() {
     const root = await scratch("release");
     const capstoneArchive = process.env.CAPSTONE_ARCHIVE;
     const capstoneSha256 = process.env.CAPSTONE_SHA256;
@@ -276,7 +276,16 @@ describe("release artifact identity", () => {
       .map((entry) => entry.slice("package/".length));
     expect(npmReport?.entryCount).toBe(archiveFiles.length);
     expect(npmReport?.files.map(({ path }) => path).sort()).toEqual(archiveFiles.sort());
-  }, 30_000);
+  }
+
+  // First offline npm pack took 22 s on Windows; the diagnostic run did not reproduce the timeout.
+  // https://github.com/snarkipus/opencode-beads/actions/runs/47367326167
+  // If it recurs, investigate first-use pack overhead rather than increasing this budget again.
+  test(
+    "checks the local or supplied archive digest, inventory, and npm pack report",
+    checkArchiveIdentity,
+    process.platform === "win32" ? 60_000 : 30_000,
+  );
 
   test("rejects malformed archive inventory", async () => {
     const root = await scratch("release-malformed");
