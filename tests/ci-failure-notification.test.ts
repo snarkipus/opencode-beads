@@ -26,8 +26,16 @@ const senderSource = workflowText.then((text) => {
   return body.replace(new RegExp(`^${indent}`, "gm"), "");
 });
 
-test.each([
-  { name: "successful delivery", attempts: 1, output: "Discord accepted message ID 456" },
+for (const { name, timeout, output, error, ...scenario } of [
+  {
+    name: "successful delivery",
+    attempts: 1,
+    output: "Discord accepted message ID 456",
+    // First Python launch and imports took ~1.45 s on Windows; later children took ~0.1 s.
+    // https://github.com/snarkipus/opencode-beads/actions/runs/47367326167 did not reproduce the timeout.
+    // If it recurs, investigate startup rather than increasing this budget again.
+    timeout: process.platform === "win32" ? 15_000 : undefined,
+  },
   { name: "successful upstream run", conclusion: "success" },
   { name: "unexpected repository", repository: "other/repo", error: "Unexpected repository or workflow" },
   { name: "unexpected workflow", workflowName: "release", error: "Unexpected repository or workflow" },
@@ -39,19 +47,25 @@ test.each([
   },
   { name: "HTTP rejection", failure: "http", attempts: 1, error: "HTTP 403" },
   { name: "network failure", failure: "network", attempts: 1, error: "delivery may be uncertain" },
-])("inline CI failure sender handles $name offline", async ({ name: _name, output, error, ...scenario }) => {
-  const child = Bun.spawnSync(
-    [python, "-I", fixture, JSON.stringify({ destination: webhook, attempts: 0, ...scenario })],
-    { stdin: Buffer.from(await senderSource, "utf8"), stdout: "pipe", stderr: "pipe" },
+]) {
+  test(
+    `inline CI failure sender handles ${name} offline`,
+    async () => {
+      const child = Bun.spawnSync(
+        [python, "-I", fixture, JSON.stringify({ destination: webhook, attempts: 0, ...scenario })],
+        { stdin: Buffer.from(await senderSource, "utf8"), stdout: "pipe", stderr: "pipe" },
+      );
+      const stdout = child.stdout.toString();
+      const stderr = child.stderr.toString();
+      expect(stdout + stderr).not.toContain(inertToken);
+      expect(child.exitCode, stderr).toBe(error ? 1 : 0);
+      // A fixture assertion can also exit 1 and print the sender's original error in a chained traceback.
+      expect(stderr).not.toContain("Traceback (most recent call last)");
+      if (error) expect(stderr).toContain(error);
+      else expect(stderr).toBe("");
+      if (output) expect(stdout).toContain(output);
+      else expect(stdout).toBe("");
+    },
+    timeout,
   );
-  const stdout = child.stdout.toString();
-  const stderr = child.stderr.toString();
-  expect(stdout + stderr).not.toContain(inertToken);
-  expect(child.exitCode, stderr).toBe(error ? 1 : 0);
-  // A fixture assertion can also exit 1 and print the sender's original error in a chained traceback.
-  expect(stderr).not.toContain("Traceback (most recent call last)");
-  if (error) expect(stderr).toContain(error);
-  else expect(stderr).toBe("");
-  if (output) expect(stdout).toContain(output);
-  else expect(stdout).toBe("");
-});
+}
