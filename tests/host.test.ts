@@ -60,7 +60,8 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
     "2.2.6",
     "2.2.8",
     "2.4.0",
-    "2.4.4",
+    "2.4.5",
+    "2.4.4-beta.1",
     "2.4.3-beta.1",
     "3.0.0",
     "2.3.0-beta.1",
@@ -74,7 +75,7 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
     const cleanup = await setupBeads(f.ctx, { warn });
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`OpenCode ${appVersion}`));
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining(">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4"));
     expect(f.agents.size).toBe(0);
     expect(f.hooks.size).toBe(0);
     expect(renderHealthReport({ ...presentationFixture(), host: appVersion }, 2000)).toContain(
@@ -84,7 +85,7 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
   }
 });
 
-test.each(["2.3.0", "2.3.8", "2.4.1", "2.4.2", "2.4.3", "2.4.3+build.1"])(
+test.each(["2.3.0", "2.3.8", "2.4.1", "2.4.2", "2.4.3", "2.4.3+build.1", "2.4.4"])(
   "host admission and diagnostics agree on supported version %s",
   async (appVersion) => {
     const f = createHost({ appVersion });

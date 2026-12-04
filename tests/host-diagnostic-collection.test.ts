@@ -5,6 +5,8 @@ import * as diagnosticPresentation from "../src/diagnostics";
 import { type ContextEvent, storedUserMessage, createHost } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
 
+const textPart = (text: string) => ({ type: "text" as const, text });
+
 test("registered diagnostics distinguishes missing, held, failed, loading and uncertain context", async () => {
   const f = createHost();
   const c = commandFixture(f);
@@ -354,8 +356,8 @@ test("registered diagnostics handles exact selectors locally and replays capture
           messages: [Message.make({ id: stored.id, role: "user", content: String(sent.text) })],
         };
         await f.hooks.get(kind)!(event);
-        expect(event.messages![0]!.content[0]).toEqual(Message.text(snapshot.instructions));
-        expect(event.messages![0]!.content[1]).toEqual(Message.text(String(sent.text)));
+        expect(event.messages![0]!.content[0]).toEqual(textPart(snapshot.instructions));
+        expect(event.messages![0]!.content[1]).toEqual(textPart(String(sent.text)));
         const once = JSON.stringify(event.messages);
         await f.hooks.get(kind)!(event);
         expect(JSON.stringify(event.messages)).toBe(once);
