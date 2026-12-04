@@ -230,25 +230,27 @@ describe("release artifact identity", () => {
 
     const npmDirectory = join(root, "npm-pack-rehearsal");
     await fs.mkdir(npmDirectory);
-    const npmPack = await run(
-      [
-        "npm",
-        "pack",
-        prepared.path,
-        "--dry-run",
-        "--json",
-        "--ignore-scripts",
-        "--offline",
-        "--cache",
-        join(npmDirectory, "cache"),
-        "--userconfig",
-        join(npmDirectory, "user.npmrc"),
-        "--globalconfig",
-        join(npmDirectory, "global.npmrc"),
-      ],
-      npmDirectory,
-      tempEnv(npmDirectory),
-    );
+    const npmArgs = [
+      "npm",
+      "pack",
+      prepared.path,
+      "--dry-run",
+      "--json",
+      "--ignore-scripts",
+      "--offline",
+      "--cache",
+      join(npmDirectory, "cache"),
+      "--userconfig",
+      join(npmDirectory, "user.npmrc"),
+      "--globalconfig",
+      join(npmDirectory, "global.npmrc"),
+    ];
+    const diagnostic = process.env.OC_DIAG_NPM;
+    if (diagnostic) console.error("[npm] original launcher start");
+    const npmStart = performance.now();
+    const npmPack = await run(npmArgs, npmDirectory, tempEnv(npmDirectory));
+    if (diagnostic)
+      console.error(`[npm] original launcher returned ${npmPack.code} after ${performance.now() - npmStart}ms`);
     expect(npmPack.code, npmPack.stderr).toBe(0);
     type NpmPackReport = {
       id: string;
@@ -276,6 +278,14 @@ describe("release artifact identity", () => {
       .map((entry) => entry.slice("package/".length));
     expect(npmReport?.entryCount).toBe(archiveFiles.length);
     expect(npmReport?.files.map(({ path }) => path).sort()).toEqual(archiveFiles.sort());
+    if (diagnostic) {
+      // Retain the exact tarball, original report and cache debug provenance for the post-suite comparison.
+      await Bun.write(
+        diagnostic,
+        JSON.stringify({ root, npmDirectory, npmArgs, sha256: prepared.sha256, report: npmPackJson }),
+      );
+      temporaryDirectories.splice(temporaryDirectories.indexOf(root), 1);
+    }
   }, 30_000);
 
   test("rejects malformed archive inventory", async () => {

@@ -5,6 +5,7 @@ const workflow = resolve(import.meta.dir, "../.github/workflows/notify-ci-failur
 const fixture = resolve(import.meta.dir, "fixtures/ci-failure-notification.py");
 const python = process.platform === "win32" ? "python" : "python3";
 const inertToken = "fixture-not-real";
+let invocation = 0;
 const webhook = `https://discord.com/api/webhooks/123/${inertToken}`;
 
 const workflowText = Bun.file(workflow)
@@ -40,10 +41,38 @@ test.each([
   { name: "HTTP rejection", failure: "http", attempts: 1, error: "HTTP 403" },
   { name: "network failure", failure: "network", attempts: 1, error: "delivery may be uncertain" },
 ])("inline CI failure sender handles $name offline", async ({ name: _name, output, error, ...scenario }) => {
-  const child = Bun.spawnSync(
-    [python, "-I", fixture, JSON.stringify({ destination: webhook, attempts: 0, ...scenario })],
-    { stdin: Buffer.from(await senderSource, "utf8"), stdout: "pipe", stderr: "pipe" },
-  );
+  const stdin = Buffer.from(await senderSource, "utf8");
+  const args = [python, "-I", fixture, JSON.stringify({ destination: webhook, attempts: 0, ...scenario })];
+  const prefix = process.env.OC_DIAG_PYTHON;
+  const timingPath = prefix ? `${prefix}-${++invocation}.jsonl` : undefined;
+  if (timingPath) console.error("[python] launch");
+  const wallStart = Date.now();
+  const token = performance.now();
+  const child = Bun.spawnSync(args, {
+    stdin,
+    stdout: "pipe",
+    stderr: "pipe",
+    ...(timingPath && { env: { ...process.env, OC_DIAG_PYTHON: timingPath } }),
+  });
+  const wallEnd = Date.now();
+  if (timingPath) {
+    const totalMs = performance.now() - token;
+    const row = (await Bun.file(timingPath).text()).trimEnd().split("\n").at(-1);
+    if (!row) throw new Error("Missing Python timing row");
+    const p = JSON.parse(row);
+    console.error(
+      "[python] " +
+        JSON.stringify({
+          totalMs,
+          launchToEntryMs: p.entry_ns / 1e6 - wallStart,
+          importsMs: p.imports_ns / 1e6,
+          fixtureMs: p.fixture_ns / 1e6,
+          senderMs: p.sender_ns / 1e6,
+          fakeTransportMs: (p.fake_transport_ns ?? 0) / 1e6,
+          fixtureEndToReturnMs: wallEnd - p.end_ns / 1e6,
+        }),
+    );
+  }
   const stdout = child.stdout.toString();
   const stderr = child.stderr.toString();
   expect(stdout + stderr).not.toContain(inertToken);
