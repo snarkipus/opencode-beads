@@ -18,6 +18,16 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.2]
+
+### Changed
+
+- Admit exact stable OpenCode 2.4.4 and advance the reviewed host baseline after exact SDK checks and bounded native qualification. Existing admissions are unchanged; other unlisted 2.4.x versions remain unadmitted.
+
+### Fixed
+
+- Keep replay test fixtures compatible with the updated OpenCode SDK without changing production replay behavior.
+
 ## [2.5.1]
 
 ### Added
@@ -469,7 +479,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.1...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.2...HEAD
+[2.5.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.2
 [2.5.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.1
 [2.5.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.0
 [2.4.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.4.1

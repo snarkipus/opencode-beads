@@ -8,4 +8,4 @@ Freeze the packed candidate before the six existing native cases. Use a disposab
 
 ## Reconciliation
 
-The completed `admit-opencode-243` delta is still active and touches the same requirement. Before final canonical sync, resolve its archive ordering with the owner so it cannot later restore the old selector. Do not modify the predecessor as part of drafting this change.
+The completed `admit-opencode-243` delta already matched canonical behavior. It was archived without applying its spec changes before applying this 2.4.4 delta, so it cannot restore the old selector.

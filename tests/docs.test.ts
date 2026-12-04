@@ -43,8 +43,6 @@ const manifest = (await Bun.file("package.json").json()) as {
 };
 const sdk = "@opencode/plugin";
 const peerRange = manifest.peerDependencies[sdk] ?? "";
-// Keep the pre-candidate declarations pinned until native qualification (admit-opencode-244 task 2.2).
-const documentedSdkRange = ">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3";
 const developmentVersion = manifest.devDependencies[sdk] ?? "";
 const repository = "https://github.com/snarkipus/opencode-beads";
 
@@ -237,7 +235,7 @@ describe("documentation integrity", () => {
     expect(peerRange).toBe(SUPPORTED_OPENCODE_RANGE);
   });
 
-  test("the README and guide retain the documented release compatibility range", () => {
+  test("the README and guide agree with the changelog release and manifest compatibility ranges", () => {
     const readRange = (file: string, component: string) => {
       const [, range = ""] = compatibilityRow(file, component);
       return range
@@ -248,7 +246,8 @@ describe("documentation integrity", () => {
     const guide = "docs/user-guide.md";
     const documentedRange = readRange(guide, `OpenCode (${documentedVersion})`);
     expect(readRange("README.md", "OpenCode")).toEqual(documentedRange);
-    expect(documentedRange).toEqual(documentedSdkRange.split(" || ").sort());
+    const candidateComponent = `OpenCode (${manifest.version}${manifest.version === documentedVersion ? "" : " candidate"})`;
+    expect(readRange(guide, candidateComponent)).toEqual(peerRange.split(" || ").sort());
   });
 
   test("user-facing Beads values match the manifest", () => {
@@ -260,14 +259,14 @@ describe("documentation integrity", () => {
     }
   });
 
-  test("the SDK package declaration retains the documented peer range and development pin", () => {
+  test("the SDK package declaration names the manifest peer range and development pin", () => {
     expect(manifest.peerDependenciesMeta[sdk]?.optional).toBeTrue();
     expect(developmentVersion).toMatch(/^\d+\.\d+\.\d+$/);
     // The declaration groups the SDK package and peer selector with its separate typing pin.
     const declaration = [...document("docs/opencode-sdk-contract.md").html.matchAll(/<(li|p)>([\s\S]*?)<\/\1>/g)]
       .map(([, , block = ""]) => [...block.matchAll(/<code>([^<]*)<\/code>/g)].map(([, code = ""]) => plainText(code)))
-      .find((tokens) => tokens.includes(sdk) && tokens.includes(documentedSdkRange));
-    expect(declaration, "SDK package declaration must include the documented peer range").toBeDefined();
+      .find((tokens) => tokens.includes(sdk) && tokens.includes(peerRange));
+    expect(declaration, "SDK package declaration must include the manifest peer range").toBeDefined();
     expect(declaration?.filter((token) => /^\d+\.\d+\.\d+$/.test(token))).toEqual([developmentVersion]);
   });
 
