@@ -21,7 +21,7 @@ cross-provider replay. These runs do not establish live database upgrade behavio
 
 ## OpenCode 2.4.5 native qualification
 
-The follow-up passed all six cases on Linux x86_64 with exact native OpenCode 2.4.5, Beads 1.3.4, and the isolated `openai/gpt-6.2-sol` route at medium. The host platform archive matched the registry SHA-512 integrity value, and the executable matched SHA-256 `2447043d446e3de367d76f2b9b46983d317c53ec058e020178b13ec096c02181` across both runs.
+The earlier canary follow-up passed all six cases on Linux x86_64 with exact native OpenCode 2.4.5, Beads 1.3.4, and the isolated `openai/gpt-6.2-sol` route at medium. The host platform archive matched the registry SHA-512 integrity value, and the executable matched SHA-256 `2447043d446e3de367d76f2b9b46983d317c53ec058e020178b13ec096c02181` across both runs.
 
 The probe loaded `snarkipus-opencode-beads-2.5.2.tgz` with SHA-256 `603bd6b51b8ed5826da4e8fd692984f1bf8b949438cc1973a13c612566c322cd`. This was the pre-release artifact for 2.5.3 and carried version 2.5.2 internally. Its source was baseline `688958f97f40b6e1ad3d8eb9542ed477c0ed3fb3` plus accepted patch SHA-256 `863ada58109fd6e3ddcbb37fcd687edb8b725a74999138b49b15cb235736d773`, captured verbatim in commit `a4049bf880689a7af0530495476bef240ad256a1`. The separate published 2.5.2 archive loaded on the same host without registering Beads commands, skill or task agent. The refusal check posted no session or prompt.
 
@@ -36,7 +36,13 @@ The probe loaded `snarkipus-opencode-beads-2.5.2.tgz` with SHA-256 `603bd6b51b8e
 
 The initial run stopped after a successful typed read because its wrapper did not follow the search continuation. The follow-up checked both live pages and completed the remaining cases. Both runs retained their receipts. The owned listeners and process groups closed, the disposable host and fixtures were removed, and the established isolated authentication profile was retained.
 
-These receipts cover reopen on the observed route, a pending permission wait and delivery of the child result. They provide no native measurement of compaction, cross-provider replay, cancellation of a running `bd` process, a subsequent parent inference, operator data migrations or other host, platform and provider combinations. The native run predates the review corrections to the injected and packaged Code Mode guidance and the shared workflow command instructions. Those corrections clarify catalog paging, failure handling and shell use; they do not change tool registration, permission handling or replay implementation. The revised package passed an installed-package smoke test; the six native cases were not rerun on that archive.
+### Exact 2.5.3 archive rerun
+
+All six cases passed again on Linux x86_64 with OpenCode 2.4.5 (executable SHA-256 `2447043d446e3de367d76f2b9b46983d317c53ec058e020178b13ec096c02181`), Beads 1.3.4, and the isolated `openai/gpt-6.2-sol` route at medium. This run used the same installed-smoke-tested `snarkipus-opencode-beads-2.5.3.tgz` from source commit `e80931a1f688d78b1f047a11da6fee1cb0b32b3a`, archive SHA-256 `c0190141871585fa8637b1e80ff079aa5f8cfb61247d6db9cff4e1ddaf1d7b68`.
+
+The rerun registered 30 commands, the skill and task agent. The `oc-beads:show` session saved one workflow snapshot that stated separately authorized direct shell as Beads policy, not a host limitation. Native search followed offset 10 and found 11 unique operations; the typed read matched independent readback without changing the issue. The denied note left the fixture unchanged. Stop interrupted a pending permission wait; a stale reply returned HTTP 204 without saving approval or resuming a write. Reopen restored the diagnostic snapshot, compact invocation and Beads context on the observed OpenAI Responses WebSocket route. The native child delivered its completion to the linked parent. Both listeners and process groups were closed, and the disposable fixture was removed.
+
+These checks do not cover native compaction, cross-provider replay, cancellation of a running `bd` process, subsequent parent inference, operator data migration, or other host, platform or provider combinations.
 
 ## OpenCode 2.4.4 native qualification
 
