@@ -25,7 +25,7 @@ compatibility records where needed.
 
 Install the [`bd` CLI](https://github.com/gastownhall/beads/blob/main/docs/getting-started/installation.md) once on the host, then run `git init` (only when the directory is not already a Git worktree) and `bd init` in each project. `bd init` owns project initialization and creates the canonical shared Beads skill at `.agents/skills/beads`, which OpenCode discovers. It also writes a minimal Beads section to `AGENTS.md` that points to `bd prime`, the same pointer Beads gives Claude Code in `CLAUDE.md`. The plugin additionally owns its packaged `oc-beads` skill; it does not write startup files or change `.agents/skills/beads/SKILL.md`. The plugin does not install or upgrade `bd`.
 
-An exact version pin such as `"plugins": ["@snarkipus/opencode-beads@2.5.2"]` is recommended. To follow stable releases, use `"plugins": ["@snarkipus/opencode-beads@latest"]` and check the resolved version before upgrading. `"plugins": ["@snarkipus/opencode-beads@next"]` is a separate historical beta channel, not a promise of a newer or compatible release. Update the pin explicitly when upgrading; an unpinned entry is less reproducible. OpenCode 1.x plugins are not supported; use 0.10.x or earlier there.
+An exact version pin such as `"plugins": ["@snarkipus/opencode-beads@2.5.3"]` is recommended. To follow stable releases, use `"plugins": ["@snarkipus/opencode-beads@latest"]` and check the resolved version before upgrading. `"plugins": ["@snarkipus/opencode-beads@next"]` is a separate historical beta channel, not a promise of a newer or compatible release. Update the pin explicitly when upgrading; an unpinned entry is less reproducible. OpenCode 1.x plugins are not supported; use 0.10.x or earlier there.
 
 After installing, `opencode debug agents` lists `beads-task-agent`, and `/oc-beads:diagnostics` reports the loaded package and host versions, native registration and observed capabilities. Discover `beads` through `execute` on a host and agent with the required permissions.
 
@@ -37,7 +37,7 @@ Plugin options use the object form:
 {
   "plugins": [
     {
-      "package": "@snarkipus/opencode-beads@2.5.2",
+      "package": "@snarkipus/opencode-beads@2.5.3",
       "options": { "luna": true }
     }
   ]
@@ -57,10 +57,10 @@ Plugin options use the object form:
 
 Check the [supported versions](../README.md#supported-versions) first. If your host is outside the supported range, upgrade OpenCode before changing the plugin pin. Replace the existing plugin entry instead of stacking a second version, then check `opencode debug agents` and `/oc-beads:diagnostics`. OpenCode upgrades and plugin installation remain operator-owned actions; existing exact pins are never upgraded automatically. Existing exact 1.x and beta pins remain available.
 
-### Upgrading to 2.5.2
+### Upgrading to 2.5.3
 
-- **Host range:** 2.5.2 admits stable OpenCode `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, or `2.4.4` and requires `bd` `1.3.1` through `1.x`.
-- **From 2.2.x through 2.5.1:** confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.5.2`, and verify with `/oc-beads:diagnostics`.
+- **Host range:** 2.5.3 admits stable OpenCode `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, or `2.4.5` and requires `bd` `1.3.1` through `1.x`.
+- **From 2.2.x through 2.5.2:** confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.5.3`, and verify with `/oc-beads:diagnostics`.
 - **Legacy `autoMigrate`:** existing `true`/`false` values are accepted and ignored without warnings and can be removed from configuration.
 - **Snapshot limitation:** upgrading does not reconstruct workflow guidance made inaccessible by the [known model-switch limitation](../README.md#known-limitations).
 
@@ -125,9 +125,15 @@ Starting with beta.2, the package-owned `oc-beads:status` is removed without an 
 
 ## Typed operations and permissions
 
-The normal public entrypoint enables the eleven qualified operations in the native `beads` code-mode namespace. No wrapper, activation setting or manual skill copy is needed. Registration requires the host tool, permission and session interfaces; diagnostics reports unavailable interfaces honestly. Actual request capabilities, catalog discovery and per-operation permissions decide what can run: composed `execute`, directly exposed `beads_*` tools, or direct shell when separately available. Native shell is never callable inside `execute`.
+The normal public entrypoint enables the eleven qualified operations in the native `beads` code-mode namespace. No wrapper, activation setting or manual skill copy is needed. Registration requires the host tool, permission and session interfaces. Diagnostics reports unavailable interfaces. Use the actual request capabilities to choose between composed `execute`, directly exposed `beads_*` tools, or eligible CLI fallback. In `execute`, look up the current signature for a known operation. For a full inventory, collect the `items` from each page and follow `next.offset` with the same namespace and query. A Beads result's `complete` field describes that operation's results.
 
-Each operation asks for its exact `bd` command with `save: []`, so "always" adds no new saved grant and you may be asked again. Existing shell `bd *` grants can authorize equivalent operations; configured denies still win. Results preserve partial, failed and uncertain outcomes rather than retrying. A rejected nested operation does not run, but later operations keep their own checks. Use explicit Stop/Cancel to end the composition. Read [CODE_MODE.md](../assets/oc-beads/resources/CODE_MODE.md) for composition and recovery.
+Each operation asks for its exact `bd` command with `save: []`, so "always" adds no new saved grant and you may be asked again. Existing shell `bd *` grants can authorize equivalent operations, subject to configured denies. If a nested operation fails or is denied, report the outcome and stop dependent work, including writes. Do not automatically retry or switch to a fallback. Independent operations retain their own permission checks. The host controls what happens to the rest of the program or turn.
+
+Honor explicit Stop/Cancel separately. The OpenCode 2.4.5 probe stopped a pending typed permission wait. A stale approval returned HTTP 204 without a saved grant, tool resumption or write. Cancellation of a running `bd` process remains unmeasured in that probe. [Native Stop qualification](compatibility-evidence.md#opencode-245-native-qualification).
+
+For the Beads workflow, keep repository commands and eligible CLI fallback in direct shell turns. Use direct shell only when separately available and authorized and no guard hold applies. OpenCode full mode can optionally register shell inside `execute`. Keep that option outside this workflow. [OpenCode shell registration](https://github.com/anomalyco/opencode/blob/891bb1ba27226896e237752663fa4d9e5067ed1d/packages/core/src/tool/plugin/shell.ts#L760-L781).
+
+See [Code Mode composition and recovery](../assets/oc-beads/resources/CODE_MODE.md) for pagination, ordered writes and uncertain outcomes.
 
 ### Read-only smoke prompt
 
@@ -188,6 +194,7 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | OpenCode (2.5.0) | `>=2.3.0 <2.4`, `2.4.1`, or `2.4.2` | Retains the [2.3.0, 2.4.1, and 2.4.2 host receipts](compatibility-evidence.md); no new live-host run |
 | OpenCode (2.5.1) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, or `2.4.3` | [Bounded native qualification on exact 2.4.3](compatibility-evidence.md#opencode-243-native-qualification); retains earlier host receipts |
 | OpenCode (2.5.2) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, or `2.4.4` | [Bounded native qualification on exact 2.4.4](compatibility-evidence.md#opencode-244-native-qualification); retains earlier host receipts |
+| OpenCode (2.5.3) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, or `2.4.5` | [Bounded native qualification on exact 2.4.5](compatibility-evidence.md#opencode-245-native-qualification) on the pre-release artifact |
 | OpenCode (stable 1.0.2 historical) | 2.0.26 | 2.0.26 |
 | `bd` CLI | 1.3.1 through 1.x | 1.3.4 |
 | Bun (OpenCode host runtime) | >=1.3.14 | 1.4.2 |

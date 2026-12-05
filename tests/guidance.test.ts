@@ -76,7 +76,7 @@ describe("project-owned agent guidance", () => {
       expect(guidance).toContain("current-state handoff");
       expect(guidance).toContain("authorized corrections or clarifications");
       expect(guidance).toContain("`oc-beads`");
-      expect(guidance).toContain("Native shell is direct-only");
+      expect(guidance).toContain("For this Beads workflow, keep shell in direct turns with separate authorization");
       expect(guidance).toContain("Do not commit, push, or run Dolt synchronization automatically");
       expect(guidance).toContain("explicit command invocation is the invoking user's bounded request");
       expect(guidance).toContain("incidental automation");
@@ -110,10 +110,10 @@ describe("project-owned agent guidance", () => {
       direct: false,
     });
     expect(composed).toContain('search({namespace: "beads"})');
+    expect(composed).toContain("For a full inventory, follow next.offset with the same namespace and query");
     expect(composed).toContain("Each operation still checks its own permissions");
-    expect(composed).toContain("must not be retried through another surface");
+    expect(composed).toContain("report the outcome and stop dependent work without automatic retry or fallback");
     expect(composed).toContain("Stop/Cancel");
-    expect(composed).toContain("Do not call tools.shell inside execute");
 
     const direct = capabilityGuidance({
       typed: "registered-direct-visible",
@@ -126,7 +126,7 @@ describe("project-owned agent guidance", () => {
 
     const shell = capabilityGuidance({ typed: "unavailable", execute: false, shell: true, direct: false });
     expect(shell).toContain("only when authorized and no hold applies");
-    expect(shell).toContain("Shell cannot run inside execute");
+    expect(shell).toContain("independently available direct shell tool");
 
     const denied = capabilityGuidance({ typed: "unavailable", execute: false, shell: false, direct: false });
     expect(denied).toContain("do not route around it");

@@ -152,10 +152,14 @@ function plainText(html: string): string {
     .trim();
 }
 
+function compatibilityRows(file: string): string[][] {
+  return [...document(file).html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([row]) =>
+    [...row.matchAll(/<td>([\s\S]*?)<\/td>/g)].map(([, cell = ""]) => plainText(cell)),
+  );
+}
+
 function compatibilityRow(file: string, component: string): string[] {
-  const rows = [...document(file).html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
-    .map(([row]) => [...row.matchAll(/<td>([\s\S]*?)<\/td>/g)].map(([, cell = ""]) => plainText(cell)))
-    .filter(([name]) => name === component);
+  const rows = compatibilityRows(file).filter(([name]) => name === component);
   expect(rows, `${file} must document one compatibility row for ${component}`).toHaveLength(1);
   return rows[0] ?? [];
 }
@@ -190,7 +194,8 @@ describe("documentation integrity", () => {
     ]);
     expectLinks("docs/user-guide.md", [
       "docs/diagnostics.md",
-      "docs/compatibility-evidence.md",
+      "docs/compatibility-evidence.md#opencode-245-native-qualification",
+      "assets/oc-beads/resources/CODE_MODE.md",
       "scripts/bd-contract.ts",
       noticeFile,
     ]);
@@ -200,6 +205,10 @@ describe("documentation integrity", () => {
     ]);
     expectLinks("assets/oc-beads/resources/WORKTREES.md", [
       "assets/oc-beads/resources/CLI_REFERENCE.md#synchronization",
+    ]);
+    expectLinks("assets/oc-beads/resources/CODE_MODE.md", [
+      "https://github.com/anomalyco/opencode/blob/891bb1ba27226896e237752663fa4d9e5067ed1d/packages/codemode/src/codemode/tool-runtime.ts#L444-L495",
+      "https://github.com/snarkipus/opencode-beads/blob/cf208404ad47ff4b30a9b44406e7cce4a7534eb6/docs/compatibility-evidence.md#opencode-245-native-qualification",
     ]);
   });
 
@@ -246,8 +255,16 @@ describe("documentation integrity", () => {
     const guide = "docs/user-guide.md";
     const documentedRange = readRange(guide, `OpenCode (${documentedVersion})`);
     expect(readRange("README.md", "OpenCode")).toEqual(documentedRange);
-    const candidateComponent = `OpenCode (${manifest.version}${manifest.version === documentedVersion ? "" : " candidate"})`;
-    expect(readRange(guide, candidateComponent)).toEqual(peerRange.split(" || ").sort());
+    const candidateRange = peerRange.split(" || ").sort();
+    const reconciled = manifest.version === documentedVersion && documentedRange.join(",") === candidateRange.join(",");
+    const candidateComponent = `OpenCode (${manifest.version} candidate)`;
+    const candidateRows = compatibilityRows(guide)
+      .map(([name]) => name)
+      .filter((name) => name?.startsWith("OpenCode (") && name.endsWith(" candidate)"));
+    expect(candidateRows, "the guide must only list an active candidate").toEqual(
+      reconciled ? [] : [candidateComponent],
+    );
+    if (!reconciled) expect(readRange(guide, candidateComponent)).toEqual(candidateRange);
   });
 
   test("user-facing Beads values match the manifest", () => {
@@ -314,6 +331,11 @@ describe("documentation integrity", () => {
   });
 
   test("retains literal invocation and report identifiers in the relevant references", () => {
+    const codeMode = document("assets/oc-beads/resources/CODE_MODE.md").visibleText;
+    for (const field of ["items", "remaining", "next.offset", "complete"]) {
+      expect(codeMode).toContain(field);
+    }
+
     const diagnostics = document("docs/diagnostics.md").visibleText;
     for (const token of ["/oc-beads:diagnostics details remote", "BEGIN_DIAGNOSTIC_REPORT", "END_DIAGNOSTIC_REPORT"]) {
       expect(diagnostics).toContain(token);

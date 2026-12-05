@@ -35,10 +35,19 @@ describe("historical command payload parity", () => {
         const snapshot = (metadata as { ocBeadsWorkflow: { instructions: string } }).ocBeadsWorkflow;
         // The frozen historical digest uses POSIX fixture paths, not the runner's drive/separators.
         const resource = WORKFLOWS[c.name.slice("oc-beads:".length) as keyof typeof WORKFLOWS][1];
-        const instructions = snapshot.instructions.replace(
-          JSON.stringify(resolve("/fixture/package/assets/oc-beads/resources", `${resource}.md`)),
-          JSON.stringify(`/fixture/package/assets/oc-beads/resources/${resource}.md`),
-        );
+        const currentShellPolicy =
+          "For this Beads workflow, advanced/admin workflows use separately authorized direct shell turns and current CLI help. Keep shell outside execute even if the host offers it there.";
+        expect(snapshot.instructions.split(currentShellPolicy), c.name).toHaveLength(2);
+        // Map the one approved wording change back to the frozen historical payload.
+        const instructions = snapshot.instructions
+          .replace(
+            currentShellPolicy,
+            "Native shell is direct-only; advanced/admin workflows use permissioned direct shell and current CLI help. Do not call tools.shell inside execute.",
+          )
+          .replace(
+            JSON.stringify(resolve("/fixture/package/assets/oc-beads/resources", `${resource}.md`)),
+            JSON.stringify(`/fixture/package/assets/oc-beads/resources/${resource}.md`),
+          );
         sent = {
           ...native,
           text: `${instructions}\n\nLiteral user details:\nexact 'details' $(nope) \`literal\`\nsecond line`,

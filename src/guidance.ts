@@ -31,7 +31,7 @@ Read back \`created_by\` (audit author), \`owner\` (record/account ownership) an
 
 const BEADS_HOST_GUIDANCE = `## CLI Safety
 
-Use actual request capabilities below. Native shell is direct-only and cannot be called inside execute.
+Use actual request capabilities below. For this Beads workflow, keep shell in direct turns with separate authorization.
 Treat the injected \`bd prime\` output as the canonical workflow reference. Use \`bd --help\` to discover commands, \`bd <command> --help\` for current syntax, and \`--json\` when structured output improves reliability. Distinguish command failures from output parsing failures.
 
 Run relevant validation before closing an issue. Do not commit, push, or run Dolt synchronization automatically; do so only when current instructions or repository policy explicitly require it. An explicit command invocation is the invoking user's bounded request for that operation, including bare sync; it is distinct from incidental automation and needs no redundant generic authorization. Actual host permissions, repository restrictions, holds, required inputs/modes and parent acceptance still apply; no unrelated writes are authorized.`;
@@ -94,11 +94,11 @@ export const UNKNOWN_CAPABILITIES: RequestCapabilities = { typed: "unknown", exe
  */
 export function capabilityGuidance(capabilities: RequestCapabilities): string {
   if (capabilities.typed === "registered-execute-visible")
-    return 'Beads namespace is registered and execute is visible. Discover current signatures with native search({namespace: "beads"}); compose only operations found in the native catalog. Some or all leaves may be filtered out. Each operation still checks its own permissions; a rejected operation is not success and must not be retried through another surface. Honor explicit Stop/Cancel. Native shell is direct-only; run repository work and validation in direct shell turns. Do not call tools.shell inside execute.';
+    return 'Beads namespace is registered and execute is visible. Discover current signatures with native search({namespace: "beads"}). For a full inventory, follow next.offset with the same namespace and query. Compose only catalogued operations. Each operation still checks its own permissions. On failure or denial, report the outcome and stop dependent work without automatic retry or fallback. Honor explicit Stop/Cancel.';
   if (capabilities.typed === "registered-direct-visible")
     return "Native Beads leaf tools are directly visible for this request, while execute is unavailable. Use only the listed direct leaves and their current signatures, one operation at a time. Each operation still checks its own permission; a rejected operation is not success and must not be retried through shell or another surface. Honor explicit Stop/Cancel. Direct shell is available only if separately listed and permissioned.";
   if (capabilities.shell === true)
-    return "Native Beads operations are not visible for this request. Use permissioned bd through the independently available direct shell tool only when authorized and no hold applies. Shell cannot run inside execute.";
+    return "Native Beads operations are not visible for this request. Use permissioned bd through the independently available direct shell tool only when authorized and no hold applies.";
   if (capabilities.execute !== null && capabilities.shell === false)
     return "Neither native Beads leaves nor direct shell access are available for this request. Report unavailable capability and stop the affected work; do not route around it.";
   return "Beads request capability is unknown. Check actual native catalog/tools before choosing typed composition or direct shell; do not infer permission or bypass a hold.";
