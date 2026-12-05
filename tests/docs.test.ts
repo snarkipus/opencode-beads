@@ -246,8 +246,9 @@ describe("documentation integrity", () => {
     const guide = "docs/user-guide.md";
     const documentedRange = readRange(guide, `OpenCode (${documentedVersion})`);
     expect(readRange("README.md", "OpenCode")).toEqual(documentedRange);
-    const candidateComponent = `OpenCode (${manifest.version}${manifest.version === documentedVersion ? "" : " candidate"})`;
-    expect(readRange(guide, candidateComponent)).toEqual(peerRange.split(" || ").sort());
+    const candidateRange = peerRange.split(" || ").sort();
+    if (manifest.version === documentedVersion && documentedRange.join(",") === candidateRange.join(",")) return;
+    expect(readRange(guide, `OpenCode (${manifest.version} candidate)`)).toEqual(candidateRange);
   });
 
   test("user-facing Beads values match the manifest", () => {

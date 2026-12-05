@@ -11,7 +11,7 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4`, and
+- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5`, and
   `2.3.0` for development typing only. The only import is
   `import type { Plugin } from "@opencode/plugin"`, so the package installs
   nothing from OpenCode and runs on the host's runtime.
@@ -92,7 +92,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).
