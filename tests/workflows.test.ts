@@ -123,6 +123,10 @@ describe("createBeadsCommands submission", () => {
       expect(prompt).toHaveBeenCalledTimes(1);
       const instructions = expectSubmission(prompt.mock.calls[0]![0], input, `/${name}`);
       expect(instructions).toStartWith(`Invoked command: /${name}\nRequested outcome: ${purpose}\n`);
+      expect(instructions, name).not.toMatch(/direct-only|Do not call tools\.shell inside execute/i);
+      expect(instructions, name).toContain(
+        "For this Beads workflow, advanced/admin workflows use separately authorized direct shell turns and current CLI help. Keep shell outside execute even if the host offers it there.",
+      );
       expect(instructions).toContain(JSON.stringify(installedSkill));
       expect(instructions).not.toMatch(/codex:|claude:|\bs1\b|beads-task-agent/);
       expect(instructions).not.toContain(input.sessionID);

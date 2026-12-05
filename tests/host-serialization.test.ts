@@ -127,7 +127,7 @@ test.each(protocols)(
         const sent = c.prompt.mock.calls.at(-1)![0] as Record<string, unknown>;
         const snapshot = (sent.metadata as { ocBeadsWorkflow: { instructions: string } }).ocBeadsWorkflow;
         if (stem === "sync") {
-          // Canonicalize only the fixed resource path for the historical POSIX digest.
+          // Canonicalize only the fixed resource path for the current prompt's POSIX digest.
           const instructions = snapshot.instructions.replace(
             JSON.stringify(path.resolve("/fixture/package/assets/oc-beads/resources/CLI_REFERENCE.md")),
             JSON.stringify("/fixture/package/assets/oc-beads/resources/CLI_REFERENCE.md"),
