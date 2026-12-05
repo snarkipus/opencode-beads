@@ -152,10 +152,14 @@ function plainText(html: string): string {
     .trim();
 }
 
+function compatibilityRows(file: string): string[][] {
+  return [...document(file).html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([row]) =>
+    [...row.matchAll(/<td>([\s\S]*?)<\/td>/g)].map(([, cell = ""]) => plainText(cell)),
+  );
+}
+
 function compatibilityRow(file: string, component: string): string[] {
-  const rows = [...document(file).html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
-    .map(([row]) => [...row.matchAll(/<td>([\s\S]*?)<\/td>/g)].map(([, cell = ""]) => plainText(cell)))
-    .filter(([name]) => name === component);
+  const rows = compatibilityRows(file).filter(([name]) => name === component);
   expect(rows, `${file} must document one compatibility row for ${component}`).toHaveLength(1);
   return rows[0] ?? [];
 }
@@ -247,8 +251,15 @@ describe("documentation integrity", () => {
     const documentedRange = readRange(guide, `OpenCode (${documentedVersion})`);
     expect(readRange("README.md", "OpenCode")).toEqual(documentedRange);
     const candidateRange = peerRange.split(" || ").sort();
-    if (manifest.version === documentedVersion && documentedRange.join(",") === candidateRange.join(",")) return;
-    expect(readRange(guide, `OpenCode (${manifest.version} candidate)`)).toEqual(candidateRange);
+    const reconciled = manifest.version === documentedVersion && documentedRange.join(",") === candidateRange.join(",");
+    const candidateComponent = `OpenCode (${manifest.version} candidate)`;
+    const candidateRows = compatibilityRows(guide)
+      .map(([name]) => name)
+      .filter((name) => name?.startsWith("OpenCode (") && name.endsWith(" candidate)"));
+    expect(candidateRows, "the guide must only list an active candidate").toEqual(
+      reconciled ? [] : [candidateComponent],
+    );
+    if (!reconciled) expect(readRange(guide, candidateComponent)).toEqual(candidateRange);
   });
 
   test("user-facing Beads values match the manifest", () => {

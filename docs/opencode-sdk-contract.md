@@ -49,8 +49,8 @@ has an independent OpenCode stable-release job alongside the existing Beads chec
 Its human-reviewed release baseline is [`.github/opencode-reviewed-version`](../.github/opencode-reviewed-version),
 not the development SDK pin or a claim of native-host qualification.
 The initial 2.2.7 review covered tagged source and SDK compatibility only. The
-2.4.4 marker advances the tagged-source review baseline; the separate bounded
-native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-244-native-qualification).
+2.4.5 marker advances the tagged-source review baseline; the separate bounded
+native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-245-native-qualification).
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.

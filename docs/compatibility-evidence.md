@@ -6,7 +6,7 @@ the README do not mean every patch was tested. Each report identifies the
 candidate and exact environment it exercised; these are not new runs against
 later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
-The 2.5.2 release candidate adds bounded native evidence for exact stable OpenCode 2.4.4 and carries forward the historical receipts below. Published plugin 2.5.1 does not admit 2.4.4.
+The 2.5.3 release preparation adds bounded native evidence for exact stable OpenCode 2.4.5 and carries forward the historical receipts below.
 
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,6 +18,25 @@ The 2.3.0 run deferred repeated idle reports with outstanding work. The historic
 canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not an
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
+
+## OpenCode 2.4.5 native qualification
+
+The follow-up passed all six cases on Linux x86_64 with exact native OpenCode 2.4.5, Beads 1.3.4, and the isolated `openai/gpt-6.2-sol` route at medium. The host platform archive matched the registry SHA-512 integrity value, and the executable matched SHA-256 `2447043d446e3de367d76f2b9b46983d317c53ec058e020178b13ec096c02181` across both runs.
+
+The probe loaded `snarkipus-opencode-beads-2.5.2.tgz` with SHA-256 `603bd6b51b8ed5826da4e8fd692984f1bf8b949438cc1973a13c612566c322cd`. This was the pre-release artifact for 2.5.3 and carried version 2.5.2 internally. Its source was baseline `688958f97f40b6e1ad3d8eb9542ed477c0ed3fb3` plus accepted patch SHA-256 `863ada58109fd6e3ddcbb37fcd687edb8b725a74999138b49b15cb235736d773`, captured verbatim in commit `a4049bf880689a7af0530495476bef240ad256a1`. The separate published 2.5.2 archive loaded on the same host without registering Beads commands, skill or task agent. The refusal check posted no session or prompt.
+
+| Case | Observed result |
+| --- | --- |
+| Registration | The private host registered 30 commands, the skill and task agent, and saved diagnostics showing the host and typed tools. |
+| Discovery and typed read | Two native Code Mode searches followed offset 10 and returned all eleven expected signatures. `beads.get` matched independent CLI readback and left the synthetic issue unchanged. |
+| Denied write | Native shell permission denied the `beads.note` leaf and the issue stayed unchanged. |
+| Stop and late approval | Stop interrupted the typed permission wait. A stale once reply returned HTTP 204 without a pending request, saved approval, tool resumption or write. |
+| Reopen and replay | A new process reopened the same native session. The observer saw one restored workflow snapshot, one compact invocation and Beads context on an OpenAI subscription Codex Responses WebSocket `response.create`, with a matching native model response. |
+| Child handoff | The native child succeeded and delivered its completion envelope to the linked parent. |
+
+The initial run stopped after a successful typed read because its wrapper did not follow the search continuation. The follow-up checked both live pages and completed the remaining cases. Both runs retained their receipts. The owned listeners and process groups closed, the disposable host and fixtures were removed, and the established isolated authentication profile was retained.
+
+These receipts cover reopen on the observed route, a pending permission wait and delivery of the child result. They provide no native measurement of compaction, cross-provider replay, cancellation of a running `bd` process, a subsequent parent inference, operator data migrations or other host, platform and provider combinations. The 2.5.3 archive preserves the native-tested runtime and packaged assets byte-for-byte. Its packed README and manifest version were updated, and the final archive was verified and smoke-tested separately.
 
 ## OpenCode 2.4.4 native qualification
 
