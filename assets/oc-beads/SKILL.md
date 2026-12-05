@@ -22,12 +22,16 @@ Use the current Beads context when the host provides it. If it is absent, retrie
 current workflow context through the permissioned CLI only when that operation is
 authorized and no hold is active. Distinguish context that is missing, failed to
 load, or deliberately withheld. An explicit authority or permission hold is a stop signal;
-do not bypass it by manually running `bd prime`. If execute is unavailable, use direct shell only when separately available and
-authorized. Native shell is direct-only and cannot be called inside execute. Do
-not assume an unstated tool name, approval, or setup step.
+do not bypass it by manually running `bd prime`. For this Beads workflow, keep
+repository commands and any eligible CLI fallback in separately available and
+authorized direct shell turns. Do not assume an unstated tool name, approval,
+or setup step.
 
 When typed composition is available, discover current signatures through native
-`search({namespace: "beads"})`; each leaf retains its own permission checks.
+`search({namespace: "beads"})`. Follow `next.offset` with the same namespace and
+query when you need a full inventory. Each leaf retains its own permission checks.
+On failure or denial, report the outcome and stop dependent work without
+automatic retry or fallback. Honor explicit Stop/Cancel.
 Follow [code-mode composition](resources/CODE_MODE.md) for bounded reads,
 projection, ordered writes, completeness, uncertainty and decline/Stop semantics.
 

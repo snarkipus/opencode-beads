@@ -125,9 +125,15 @@ Starting with beta.2, the package-owned `oc-beads:status` is removed without an 
 
 ## Typed operations and permissions
 
-The normal public entrypoint enables the eleven qualified operations in the native `beads` code-mode namespace. No wrapper, activation setting or manual skill copy is needed. Registration requires the host tool, permission and session interfaces; diagnostics reports unavailable interfaces honestly. Actual request capabilities, catalog discovery and per-operation permissions decide what can run: composed `execute`, directly exposed `beads_*` tools, or direct shell when separately available. Native shell is never callable inside `execute`.
+The normal public entrypoint enables the eleven qualified operations in the native `beads` code-mode namespace. No wrapper, activation setting or manual skill copy is needed. Registration requires the host tool, permission and session interfaces. Diagnostics reports unavailable interfaces. Use the actual request capabilities to choose between composed `execute`, directly exposed `beads_*` tools, or eligible CLI fallback. In `execute`, look up the current signature for a known operation. For a full inventory, collect the `items` from each page and follow `next.offset` with the same namespace and query. A Beads result's `complete` field describes that operation's results.
 
-Each operation asks for its exact `bd` command with `save: []`, so "always" adds no new saved grant and you may be asked again. Existing shell `bd *` grants can authorize equivalent operations; configured denies still win. Results preserve partial, failed and uncertain outcomes rather than retrying. A rejected nested operation does not run, but later operations keep their own checks. Use explicit Stop/Cancel to end the composition. Read [CODE_MODE.md](../assets/oc-beads/resources/CODE_MODE.md) for composition and recovery.
+Each operation asks for its exact `bd` command with `save: []`, so "always" adds no new saved grant and you may be asked again. Existing shell `bd *` grants can authorize equivalent operations, subject to configured denies. If a nested operation fails or is denied, report the outcome and stop dependent work, including writes. Do not automatically retry or switch to a fallback. Independent operations retain their own permission checks. The host controls what happens to the rest of the program or turn.
+
+Honor explicit Stop/Cancel separately. The OpenCode 2.4.5 probe stopped a pending typed permission wait. A stale approval returned HTTP 204 without a saved grant, tool resumption or write. Cancellation of a running `bd` process remains unmeasured in that probe. [Native Stop qualification](compatibility-evidence.md#opencode-245-native-qualification).
+
+For the Beads workflow, keep repository commands and eligible CLI fallback in direct shell turns. Use direct shell only when separately available and authorized and no guard hold applies. OpenCode full mode can optionally register shell inside `execute`. Keep that option outside this workflow. [OpenCode shell registration](https://github.com/anomalyco/opencode/blob/891bb1ba27226896e237752663fa4d9e5067ed1d/packages/core/src/tool/plugin/shell.ts#L760-L781).
+
+See [Code Mode composition and recovery](../assets/oc-beads/resources/CODE_MODE.md) for pagination, ordered writes and uncertain outcomes.
 
 ### Read-only smoke prompt
 

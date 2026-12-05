@@ -62,7 +62,8 @@ bd sync --no-adopt --actor='<executor-actor>' --sandbox
 
 Use the actual host-rendered executor actor and applicable project sandbox policy;
 `--sandbox` suppresses incidental auto-push and does not bypass sync restrictions.
-Native advanced shell stays direct-only, never `tools.shell` inside execute.
+For this Beads workflow, use a separately available and authorized direct shell
+turn for sync.
 Ordinary/unqualified sync always passes `--no-adopt`. An explicitly selected remote
 must already exist and be unambiguous. A missing configured remote is a blocker;
 report it without inventing a remote, changing configuration, passing `--yes`,
