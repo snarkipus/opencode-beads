@@ -19,6 +19,7 @@ to live at this path is preserved as
 - Pinned host source for 2.4.1: `anomalyco/opencode` [`6f0514052a3c859894ad01bb14cc14dda1e44b96`](https://github.com/anomalyco/opencode/tree/6f0514052a3c859894ad01bb14cc14dda1e44b96).
 - Pinned host source for 2.4.2: `anomalyco/opencode` [`fc31a485317970bcf6be7b431a9830aaef875731`](https://github.com/anomalyco/opencode/tree/fc31a485317970bcf6be7b431a9830aaef875731).
 - Pinned host source for 2.4.4: `anomalyco/opencode` [`5b84793faccfc258d866080ae3d9bdc3586c6ae9`](https://github.com/anomalyco/opencode/tree/5b84793faccfc258d866080ae3d9bdc3586c6ae9).
+- Pinned host source for 2.4.5: `anomalyco/opencode` [`891bb1ba27226896e237752663fa4d9e5067ed1d`](https://github.com/anomalyco/opencode/tree/891bb1ba27226896e237752663fa4d9e5067ed1d).
 - See [compatibility evidence](compatibility-evidence.md) for exact native runs and their limits. SDK and fixture checks alone do not establish native behavior.
 - Earlier host source for 2.2.6: `anomalyco/opencode`
   [`dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06`](https://github.com/anomalyco/opencode/tree/dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06).
@@ -49,8 +50,13 @@ has an independent OpenCode stable-release job alongside the existing Beads chec
 Its human-reviewed release baseline is [`.github/opencode-reviewed-version`](../.github/opencode-reviewed-version),
 not the development SDK pin or a claim of native-host qualification.
 The initial 2.2.7 review covered tagged source and SDK compatibility only. The
-2.4.5 marker advances the tagged-source review baseline; the separate bounded
-native result and its limits are recorded in [compatibility evidence](compatibility-evidence.md#opencode-245-native-qualification).
+2.4.5 marker records a review of the release notes and tagged source from
+2.4.4 to 2.4.5. The comparison found additive session forms, a Code Mode catalog
+that uses paginated search for unpinned tools, and removal of the old Chat
+serializer export used by the former test fixture. The consumed registration,
+permission assertion, session hook and workflow metadata interfaces remain
+available. The loopback fixture uses the public Chat and Responses model factories.
+The separate bounded native result is recorded in [compatibility evidence](compatibility-evidence.md#opencode-245-native-qualification).
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.

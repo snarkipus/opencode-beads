@@ -4,7 +4,7 @@ Published plugin 2.5.2 refuses OpenCode 2.4.5. On the 2.4.5 SDK, the prior fixtu
 
 ## What Changes
 
-Add exact stable OpenCode 2.4.5 to candidate admission and bounded qualification targets. Keep the eleven typed Beads operations, existing pins, workflow history and package version.
+Add exact stable OpenCode 2.4.5 to candidate admission and bounded qualification targets. Keep the eleven typed Beads operations, existing pins and workflow history. Freeze the native canary with its existing internal 2.5.2 version before preparing the 2.5.3 release metadata.
 
 ## Capabilities
 

@@ -28,10 +28,10 @@ The probe loaded `snarkipus-opencode-beads-2.5.2.tgz` with SHA-256 `603bd6b51b8e
 | Case | Observed result |
 | --- | --- |
 | Registration | The private host registered 30 commands, the skill and task agent, and saved diagnostics showing the host and typed tools. |
-| Discovery and typed read | Two native Code Mode searches followed offset 10 and returned all eleven expected signatures. `beads.get` matched independent CLI readback and left the synthetic issue unchanged. |
+| Discovery and typed read | Two native Code Mode searches followed offset 10 and returned all eleven expected signature headers. `beads.get` matched independent CLI readback and left the synthetic issue unchanged. |
 | Denied write | Native shell permission denied the `beads.note` leaf and the issue stayed unchanged. |
 | Stop and late approval | Stop interrupted the typed permission wait. A stale once reply returned HTTP 204 without a pending request, saved approval, tool resumption or write. |
-| Reopen and replay | A new process reopened the same native session. The observer saw one restored workflow snapshot, one compact invocation and Beads context on an OpenAI subscription Codex Responses WebSocket `response.create`, with a matching native model response. |
+| Reopen and replay | A new process reopened the same native session. The observer saw one restored workflow snapshot, one compact invocation and Beads context on an OpenAI subscription Codex Responses WebSocket `response.create`, with a returned first token before the turn was interrupted. |
 | Child handoff | The native child succeeded and delivered its completion envelope to the linked parent. |
 
 The initial run stopped after a successful typed read because its wrapper did not follow the search continuation. The follow-up checked both live pages and completed the remaining cases. Both runs retained their receipts. The owned listeners and process groups closed, the disposable host and fixtures were removed, and the established isolated authentication profile was retained.
