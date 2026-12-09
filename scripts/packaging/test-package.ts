@@ -705,7 +705,7 @@ try {
   }
 
   // Replay the full setup, invocation and disposal sequence for each option set.
-  const vanilla = await exercisePackedSetup({}, "2.4.6");
+  const vanilla = await exercisePackedSetup({}, "2.5.0");
   if (vanilla.registeredHooks.join(",") !== "context,compaction") {
     throw new Error(`Packed plugin registered unexpected session hooks: ${vanilla.registeredHooks.join(",")}`);
   }
