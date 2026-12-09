@@ -15,7 +15,7 @@
         "typescript": "5.9.3",
       },
       "peerDependencies": {
-        "@opencode/plugin": ">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5",
+        "@opencode/plugin": ">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6",
       },
       "optionalPeers": [
         "@opencode/plugin",

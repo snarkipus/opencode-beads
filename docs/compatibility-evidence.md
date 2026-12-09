@@ -6,7 +6,7 @@ the README do not mean every patch was tested. Each report identifies the
 candidate and exact environment it exercised; these are not new runs against
 later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
-The 2.5.3 release preparation adds bounded native evidence for exact stable OpenCode 2.4.5 and carries forward the historical receipts below.
+The 2.5.4 release preparation adds bounded native evidence for exact stable OpenCode 2.4.6 and carries forward the historical receipts below.
 
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,6 +18,40 @@ The 2.3.0 run deferred repeated idle reports with outstanding work. The historic
 canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not an
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
+
+## OpenCode 2.4.6 native qualification
+
+All six native cases passed on Linux x86_64 with exact OpenCode 2.4.6
+(executable SHA-256 `0ca5e1a52f4854d8c75b60bd10de1bcde087defbde90f1344e6d65dd0c242971`),
+Beads 1.3.4, and the isolated `openai/gpt-6.2-sol` route at medium. The run
+used a disposable workspace and the frozen pre-release archive
+`snarkipus-opencode-beads-2.5.3.tgz` (SHA-256
+`477a03c9aa6bfd14abb189e7a3fa0d9dd1c50c092f75448dc64c7c2eae3001f6`).
+The archive carried version 2.5.3 internally and contained the exact 2.4.6
+admission change. Qualification applies to that measured artifact. The 2.5.4
+package carries the same runtime and packaged guidance, with release metadata
+and README updates.
+
+| Case | Observed result |
+| --- | --- |
+| Registration | 30 commands, the skill and task agent registered. Saved diagnostics identified the exact host and typed tools. |
+| Discovery and typed read | Two catalog pages exposed all 11 Beads leaves. The typed read matched independent CLI readback and left the issue unchanged. |
+| Denied write | Native permission denied the typed note and the disposable issue stayed unchanged. |
+| Stop and late approval | Stop interrupted the pending permission request. A stale approval did not resume the operation or change the issue. |
+| Reopen and replay | A new process reopened the same session and replayed the saved workflow snapshot and compact invocation. The observer verified the OpenAI subscription Responses WebSocket request. |
+| Child handoff | The native task agent returned its completion envelope to the linked parent. |
+
+In a separate synthetic loopback test, the first model request received HTTP 400
+before output. OpenCode rebuilt the request with one fewer image and received
+HTTP 200. The durable workflow snapshot appeared exactly once with identical
+text in each request. The generic recovery reminder appeared only on the
+rejected request because the context hook consumes it on delivery. That reminder
+is best effort.
+
+The six cases cover Stop during permission approval and replay after reopening.
+They provide no evidence for cancellation of a running `bd` process, native
+compaction, cross-provider replay, subsequent parent inference, or operator
+database migration.
 
 ## OpenCode 2.4.5 native qualification
 
