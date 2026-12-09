@@ -18,6 +18,13 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.5]
+
+### Changed
+
+- Admit exact stable OpenCode 2.5.0 and advance the reviewed host marker. Existing host admissions, the development SDK pin, and the Beads CLI minimum carry forward.
+- Record six bounded native cases and a fork/revert request control on the frozen qualification archive with a deterministic loopback provider.
+
 ## [2.5.4]
 
 ### Changed
@@ -493,7 +500,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.4...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.5...HEAD
+[2.5.5]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.5
 [2.5.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.4
 [2.5.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.3
 [2.5.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.2

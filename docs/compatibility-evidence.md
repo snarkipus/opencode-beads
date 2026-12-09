@@ -6,7 +6,7 @@ the README do not mean every patch was tested. Each report identifies the
 candidate and exact environment it exercised; these are not new runs against
 later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
-The 2.5.4 release preparation adds bounded native evidence for exact stable OpenCode 2.4.6 and carries forward the historical receipts below.
+The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,6 +18,31 @@ The 2.3.0 run deferred repeated idle reports with outstanding work. The historic
 canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not an
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
+
+## OpenCode 2.5.0 native qualification
+
+The frozen qualification archive carried plugin version 2.5.4 and admitted
+exact OpenCode 2.5.0. Its SHA-256 was
+`7145638ee9ef370b21b44702b52370b1efab6563d6b86c1fb2a84db1afc62818`.
+The Linux x64 host executable SHA-256 was
+`ad7ec72fd40aa52e8d0e08061b1084f2eb3416a4eeb505078ec402c6f47e6bb5`.
+The installed consumer used exact SDK 2.5.0 and Beads 1.3.4. The six cases
+used a deterministic loopback provider and covered registration, discovery and
+typed read, denied write, Stop during approval, reopen and replay, and child
+handoff.
+
+A separate loopback control observed real host request bodies after reopen,
+fork and committed revert. The surviving guidance and invocation appeared once
+per applicable request. The fork and post-commit requests omitted the removed
+snapshot. Independent readback verified stored fixture state, request digests
+and cleanup. Request-content assertions came from the wire harness.
+
+The release archive is checked separately against the qualified runtime and
+bundled guidance. These observations cover a disposable profile and synthetic
+store. Live inference, native compaction, cross-provider replay, interruption
+of a running `bd`, downgrade and operator database migration were outside the
+run. The original final packet and Opus recheck are indexed by the release
+preparation report for Bead `opencode-beads-8qx1`.
 
 ## OpenCode 2.4.6 native qualification
 
