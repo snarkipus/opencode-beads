@@ -18,6 +18,13 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.4]
+
+### Changed
+
+- Admit exact stable OpenCode 2.4.6 and advance the reviewed host baseline. Existing admissions, the development SDK pin, and the Beads CLI minimum stay the same.
+- Record six bounded native cases on the frozen pre-release candidate. The generic recovery reminder remains best effort across pre-output media retries. The offline retry preserved one durable workflow snapshot on each request.
+
 ## [2.5.3]
 
 ### Changed
@@ -486,7 +493,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.3...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.4...HEAD
+[2.5.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.4
 [2.5.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.3
 [2.5.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.2
 [2.5.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.1

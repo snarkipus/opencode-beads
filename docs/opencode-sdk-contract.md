@@ -11,7 +11,7 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations in this source: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5`, and
+- Package declarations for 2.5.4: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6`, and
   `2.3.0` for development typing only. The only import is
   `import type { Plugin } from "@opencode/plugin"`, so the package installs
   nothing from OpenCode and runs on the host's runtime.
@@ -20,6 +20,7 @@ to live at this path is preserved as
 - Pinned host source for 2.4.2: `anomalyco/opencode` [`fc31a485317970bcf6be7b431a9830aaef875731`](https://github.com/anomalyco/opencode/tree/fc31a485317970bcf6be7b431a9830aaef875731).
 - Pinned host source for 2.4.4: `anomalyco/opencode` [`5b84793faccfc258d866080ae3d9bdc3586c6ae9`](https://github.com/anomalyco/opencode/tree/5b84793faccfc258d866080ae3d9bdc3586c6ae9).
 - Pinned host source for 2.4.5: `anomalyco/opencode` [`891bb1ba27226896e237752663fa4d9e5067ed1d`](https://github.com/anomalyco/opencode/tree/891bb1ba27226896e237752663fa4d9e5067ed1d).
+- Pinned host source for 2.4.6: `anomalyco/opencode` [`9f37636147b5426080bb14cac524cca7ca71f116`](https://github.com/anomalyco/opencode/tree/9f37636147b5426080bb14cac524cca7ca71f116).
 - See [compatibility evidence](compatibility-evidence.md) for exact native runs and their limits. SDK and fixture checks alone do not establish native behavior.
 - Earlier host source for 2.2.6: `anomalyco/opencode`
   [`dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06`](https://github.com/anomalyco/opencode/tree/dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06).
@@ -57,6 +58,14 @@ serializer export used by the former test fixture. The consumed registration,
 permission assertion, session hook and workflow metadata interfaces remain
 available. The loopback fixture uses the public Chat and Responses model factories.
 The separate bounded native result is recorded in [compatibility evidence](compatibility-evidence.md#opencode-245-native-qualification).
+
+The 2.4.6 marker adds review of the [tagged release notes](https://github.com/anomalyco/opencode/releases/tag/v2.4.6)
+and the [source comparison from 2.4.5 to 2.4.6](https://github.com/anomalyco/opencode/compare/891bb1ba27226896e237752663fa4d9e5067ed1d...9f37636147b5426080bb14cac524cca7ca71f116).
+Request preparation can re-run the context hook on a pre-output media retry.
+The hook still receives its supported message shape, and the plugin restores
+durable workflow instructions on each preparation. The generic one-shot recovery
+reminder is best effort. The [bounded qualification](compatibility-evidence.md#opencode-246-native-qualification)
+records the observed retry and native cases separately.
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.
@@ -98,7 +107,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).

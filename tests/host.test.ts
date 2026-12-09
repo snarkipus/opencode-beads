@@ -60,7 +60,8 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
     "2.2.6",
     "2.2.8",
     "2.4.0",
-    "2.4.6",
+    "2.4.7",
+    "2.4.6-beta.1",
     "2.4.5-beta.1",
     "2.4.4-beta.1",
     "2.4.3-beta.1",
@@ -77,7 +78,7 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`OpenCode ${appVersion}`));
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5"),
+      expect.stringContaining(">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6"),
     );
     expect(f.agents.size).toBe(0);
     expect(f.hooks.size).toBe(0);
@@ -88,7 +89,7 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
   }
 });
 
-test.each(["2.3.0", "2.3.8", "2.4.1", "2.4.2", "2.4.3", "2.4.3+build.1", "2.4.4", "2.4.5"])(
+test.each(["2.3.0", "2.3.8", "2.4.1", "2.4.2", "2.4.3", "2.4.3+build.1", "2.4.4", "2.4.5", "2.4.6"])(
   "host admission and diagnostics agree on supported version %s",
   async (appVersion) => {
     const f = createHost({ appVersion });
