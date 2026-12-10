@@ -8,6 +8,10 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+Version 2.5.7 inherits the native receipts below, including the exact OpenCode
+2.5.1 run on the frozen 2.5.6 artifact. Each receipt applies to its recorded
+artifact and configuration. Local package and regression checks cover 2.5.7.
+
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | 2.3.0               | Native delegation, report freshness, Stop and Code Mode reads.                                                 | [2.3.0](https://github.com/snarkipus/opencode-beads/blob/592177b194ac8d9d3a1d3c2a0cd2b5cd44d9c67c/docs/opencode-23-qualification-xwq.md) |
