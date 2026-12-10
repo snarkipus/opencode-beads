@@ -11,7 +11,7 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0`, and
+- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1`, and
   `2.3.0` for development typing only. The only import is
   `import type { Plugin } from "@opencode/plugin"`, so the package installs
   nothing from OpenCode and runs on the host's runtime.
@@ -68,14 +68,16 @@ durable workflow instructions on each preparation. The generic one-shot recovery
 reminder is best effort. The [bounded qualification](compatibility-evidence.md#opencode-246-native-qualification)
 records the observed retry and native cases separately.
 
-The 2.5.0 marker covers the [tagged release](https://github.com/anomalyco/opencode/releases/tag/v2.5.0).
-The reviewed tags have the same authored plugin SDK source. The [host loader](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/packages/core/src/plugin/module.ts)
+The previous 2.5.0 marker covers the [tagged release](https://github.com/anomalyco/opencode/releases/tag/v2.5.0).
+The SDK source across the previous comparison was unchanged. The [host loader](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/packages/core/src/plugin/module.ts)
 evaluates `plugin.use` against the resolved package or exact non-registry source.
 The [instruction-state change](https://github.com/anomalyco/opencode/commit/78d1c75d435130009aed5406943a2a583c0fe1e5)
 starts forks and reverts from the instruction state at their boundary.
 The integration still restores workflow guidance using the host-provided message
 identity. The [bounded qualification](compatibility-evidence.md#opencode-250-native-qualification)
 records the native cases and the fork/revert request observations.
+
+The 2.5.1 marker covers the [tagged release](https://github.com/anomalyco/opencode/releases/tag/v2.5.1) at `d98c6c183c72d0f9aa66108721b2a27c04936df2`. The JavaScript plugin loader is unchanged. SDK changes include GUI icon names. Host changes include Code Mode subcall interruption status and top-level repair routing, plus an additive environment-secret migration and a transient blob-hash migration retry. See the [bounded qualification](compatibility-evidence.md#opencode-251-native-qualification).
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.
@@ -117,7 +119,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).

@@ -19,6 +19,30 @@ canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
 
+## OpenCode 2.5.1 native qualification
+
+The frozen plugin 2.5.6 archive SHA-256 is
+`0169894b34c31ca76410d60c67256d93d3c2a91d5e37fd3b18dc16689eae897d`.
+The native Linux x64 OpenCode 2.5.1 executable SHA-256 is
+`68a16c6e3c1ee6d1872bfdc8d5f42aeedfed863cfff3fc4a69e895678d9e025b`.
+The packed consumer resolved exact SDK 2.5.1. Native tests used Beads 1.3.4 and
+real HTTP requests to a deterministic loopback fixture provider.
+
+All six canary cases passed. On reopen, fork and committed revert, the wire
+requests carried the surviving guidance and omitted the removed snapshot where
+applicable. Separate disposable controls observed persisted completed,
+interrupted and failed Code Mode subcalls across restart. A companion fixture
+with different direct and Code Mode schemas verified top-level input repair.
+A fresh database and a copy seeded on exact 2.5.0 applied the environment-secret
+migration. The copied database preserved its existing session and workflow
+snapshot, and independent Beads readbacks found the fixture issues unchanged.
+
+The probes cover permission-wait interruption, API history and request continuity,
+and disposable Linux startup. UI rendering, persistent Code Mode REPL, running
+`bd` cancellation, transient blob-read fault injection, downgrade, operator
+migration, live inference and other platforms or providers were outside the run.
+The original receipts and gate ledger are indexed by Bead `opencode-beads-2axa`.
+
 ## OpenCode 2.5.0 native qualification
 
 The frozen qualification archive carried plugin version 2.5.4 and admitted
