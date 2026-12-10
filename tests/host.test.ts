@@ -62,7 +62,9 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
     "2.4.0",
     "2.4.7",
     "2.5.0-beta.1",
-    "2.5.1",
+    "2.5.1-rc.1",
+    "2.5.2",
+    "2.6.0",
     "2.4.6-beta.1",
     "2.4.5-beta.1",
     "2.4.4-beta.1",
@@ -80,7 +82,7 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`OpenCode ${appVersion}`));
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0"),
+      expect.stringContaining(">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1"),
     );
     expect(f.agents.size).toBe(0);
     expect(f.hooks.size).toBe(0);
@@ -91,22 +93,32 @@ test("host admission and diagnostics agree on unsupported versions", async () =>
   }
 });
 
-test.each(["2.3.0", "2.3.8", "2.4.1", "2.4.2", "2.4.3", "2.4.3+build.1", "2.4.4", "2.4.5", "2.4.6", "2.5.0"])(
-  "host admission and diagnostics agree on supported version %s",
-  async (appVersion) => {
-    const f = createHost({ appVersion });
-    const cleanup = await setupBeads(f.ctx, {
-      runtime: { guard: async () => ({ kind: "ready" as const }), prime: async () => "PRIME" },
-    });
+test.each([
+  "2.3.0",
+  "2.3.8",
+  "2.4.1",
+  "2.4.2",
+  "2.4.3",
+  "2.4.3+build.1",
+  "2.4.4",
+  "2.4.5",
+  "2.4.6",
+  "2.5.0",
+  "2.5.1",
+  "2.5.1+build.1",
+])("host admission and diagnostics agree on supported version %s", async (appVersion) => {
+  const f = createHost({ appVersion });
+  const cleanup = await setupBeads(f.ctx, {
+    runtime: { guard: async () => ({ kind: "ready" as const }), prime: async () => "PRIME" },
+  });
 
-    expect([...f.hooks.keys()]).toEqual(["context", "compaction"]);
-    expect([...f.agents.keys()]).toEqual(["beads-task-agent"]);
-    expect(renderHealthReport({ ...presentationFixture(), host: appVersion }, 2000)).toContain(
-      `| Host | ✅ | OpenCode ${appVersion} |`,
-    );
-    await cleanup();
-  },
-);
+  expect([...f.hooks.keys()]).toEqual(["context", "compaction"]);
+  expect([...f.agents.keys()]).toEqual(["beads-task-agent"]);
+  expect(renderHealthReport({ ...presentationFixture(), host: appVersion }, 2000)).toContain(
+    `| Host | ✅ | OpenCode ${appVersion} |`,
+  );
+  await cleanup();
+});
 
 test("registers the bounded task agent as a subagent and keeps Luna opt-in", async () => {
   const ready = { runtime: { guard: async () => ({ kind: "ready" as const }), prime: async () => "PRIME" } };

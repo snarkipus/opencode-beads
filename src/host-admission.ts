@@ -1,4 +1,4 @@
-const ADDITIONAL_HOST_VERSIONS = ["2.4.1", "2.4.2", "2.4.3", "2.4.4", "2.4.5", "2.4.6", "2.5.0"];
+const ADDITIONAL_HOST_VERSIONS = ["2.4.1", "2.4.2", "2.4.3", "2.4.4", "2.4.5", "2.4.6", "2.5.0", "2.5.1"];
 
 /** Display label for diagnostics; admission itself uses {@link isSupportedOpenCodeVersion}. */
 export const SUPPORTED_OPENCODE_RANGE = [">=2.3.0 <2.4", ...ADDITIONAL_HOST_VERSIONS].join(" || ");
