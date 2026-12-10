@@ -17,7 +17,7 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.5.6. Admission does not mean every host patch was tested.
+The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.5.7. Admission does not mean every host patch was tested.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/action
 
    ```json
    {
-     "plugins": ["@snarkipus/opencode-beads@2.5.6"]
+     "plugins": ["@snarkipus/opencode-beads@2.5.7"]
    }
    ```
 

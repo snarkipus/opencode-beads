@@ -18,6 +18,18 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.7]
+
+### Fixed
+
+- Preserve Beads recovery context through transient OpenCode session lookup failures and keep reminders for incomplete reads separate from unresolved write outcomes.
+- Correct skill diagnostics when Beads skills fall outside the displayed registry sample.
+- Keep invocation flags in the right place for typed Beads commands, use plain JSON for CLI replies, and preserve child cancellation if process-group detection fails.
+
+### Changed
+
+- Pin development, CI, and release packaging to Bun 1.4.4 and verify the packed inventory during smoke checks.
+
 ## [2.5.6]
 
 ### Changed
@@ -506,7 +518,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.6...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.7...HEAD
+[2.5.7]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.7
 [2.5.6]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.6
 [2.5.5]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.5
 [2.5.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.4
