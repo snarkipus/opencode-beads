@@ -323,6 +323,19 @@ test("diagnostics identifies incomplete root guidance and a missing shared skill
   const root = await mkdtemp(path.join(tmpdir(), "health-incomplete-"));
   const f = createHost({ directory: root });
   const c = commandFixture(f);
+  let skillLookup: "present" | "absent" | "unavailable" = "present";
+  f.ctx.skill = {
+    list: async () => {
+      if (skillLookup === "unavailable") throw new Error("fixture registry unavailable");
+      const ids = Array.from({ length: 128 }, (_, index) => `fixture-skill-${index}`);
+      if (skillLookup === "present") ids.push("oc-beads", "beads");
+      return {
+        location: { directory: root },
+        data: ids.map((id) => ({ id, name: id, content: "fixture", path: path.join(root, id) })),
+      };
+    },
+    transform: async () => ({ dispose: async () => {} }),
+  };
   Object.assign(f.ctx.session, { get: async () => sessionInfo(root, "build") });
   const bd = async (_directory: string, args: readonly string[]) =>
     args[0] === "version"
@@ -344,9 +357,17 @@ test("diagnostics identifies incomplete root guidance and a missing shared skill
     expect(report.split("\nDetails: ")[0]).toContain("shared: absent");
     expect(report).toContain("not a plugin failure");
     let details = JSON.parse(report.split("\nDetails: ")[1]!.split("\n")[0]!);
+    expect(details.skill.effective).toHaveLength(128);
+    expect(details.skill.effective).not.toContain("oc-beads");
+    expect(report).toContain("oc-beads active · shared: absent");
+    expect(details.findings).toContainEqual(expect.objectContaining({ id: "shared-skill-effective" }));
     expect(details.findings.find((finding: { id: string }) => finding.id === "shared-skill-missing").class).toBe(
       "note",
     );
+    skillLookup = "absent";
+    expect(await capture()).toContain("oc-beads absent · shared: absent");
+    skillLookup = "unavailable";
+    expect(await capture()).toContain("registry not observed · shared: absent");
     await mkdir(path.join(root, ".agents", "skills", "beads", "SKILL.md"), { recursive: true });
     report = await capture();
     expect(report.split("\nDetails: ")[0]).toContain("shared: unreadable");

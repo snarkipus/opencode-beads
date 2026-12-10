@@ -17,6 +17,7 @@ import { runBd } from "./prime";
 const COMMAND_REGISTRY_LIMIT = 128;
 const COMMAND_NAME_LIMIT = 128;
 const COMMAND_DESCRIPTION_LIMIT = 512;
+const SKILL_DISPLAY_LIMIT = 128;
 
 type ObservedCommand = { name: string; description?: string };
 type CommandComparison = Pick<NonNullable<DiagnosticsSnapshot["commands"]>, "mismatches" | "missing">;
@@ -75,6 +76,7 @@ type HostEvidence = {
   requestCapability(sessionID: string): RequestObservation | undefined;
   requestInstructions(sessionID: string): Exclude<DiagnosticsSnapshot["requestInstructions"], string>;
   gapFor(sessionID: string): string | undefined;
+  readReminder(sessionID: string): string | undefined;
 };
 
 /**
@@ -120,7 +122,7 @@ export function createDiagnosticsCapture(
 
   /**
    * Capture one report for replay, keeping probe completion and assembly in the same async flow.
-   * Forget cached host session state if the session moved or its location or cache lookup fails.
+   * Withhold session evidence on lookup failure. A confirmed move retires it.
    * @param sessionID Session whose location and request evidence the report describes.
    * @param text Optional diagnostics selector supplied with the invocation.
    */
@@ -148,7 +150,6 @@ export function createDiagnosticsCapture(
               : (cachedStatus ?? "unobserved: no cached context");
         }
       } catch {
-        evidence.forgetSession(sessionID);
         context = "uncertain: session lookup failed";
       }
     }
@@ -186,7 +187,9 @@ export function createDiagnosticsCapture(
     let effectiveCommands: ObservedCommand[] | undefined;
     let registryTruncated = false;
     let registryMembershipTruncated = false;
-    let effectiveSkills: NonNullable<DiagnosticsSnapshot["skill"]>["effective"];
+    let skillRegistry: Pick<NonNullable<DiagnosticsSnapshot["skill"]>, "effective" | "membership"> = {
+      effective: "unavailable",
+    };
     try {
       const entries = (await ctx.command!.list()).data;
       // Record limits against the source rows before taking the bounded sample.
@@ -206,13 +209,21 @@ export function createDiagnosticsCapture(
       /* Absence of lookup evidence is unknown, not an empty registry. */
     }
     try {
-      effectiveSkills = ctx.skill
-        ? (await ctx.skill.list()).data.slice(0, 128).map((entry) => String(entry.id).slice(0, 128))
-        : "unavailable";
+      if (ctx.skill) {
+        const entries = (await ctx.skill.list()).data;
+        skillRegistry = {
+          membership: {
+            ocBeads: entries.some(({ id }) => id === "oc-beads"),
+            beads: entries.some(({ id }) => id === "beads"),
+          },
+          effective: entries.slice(0, SKILL_DISPLAY_LIMIT).map(({ id }) => id.slice(0, SKILL_DISPLAY_LIMIT)),
+        };
+      }
     } catch {
-      effectiveSkills = "unavailable: registry lookup failed";
+      skillRegistry = { effective: "unavailable: registry lookup failed" };
     }
-    const observedRequest = evidence.requestCapability(sessionID);
+    const observedRequest = locationKnown ? evidence.requestCapability(sessionID) : undefined;
+    const persistence = locationKnown ? evidence.gapFor(sessionID) : undefined;
     const snapshot = {
       plugin: { name: packageManifest.name, version: packageManifest.version },
       host: hostVersion,
@@ -229,7 +240,7 @@ export function createDiagnosticsCapture(
         ownership:
           "unavailable: public owner identity is not exposed; matching names/descriptions do not prove ownership; identical-description overrides cannot be detected",
       },
-      skill: { failure: evidence.skillFailure, effective: effectiveSkills, collision: evidence.skillCollision },
+      skill: { failure: evidence.skillFailure, ...skillRegistry, collision: evidence.skillCollision },
       typedContinuity:
         deps.continuityQualified === true ? "enabled: qualified registration" : "disabled: registration not requested",
       typedRegistration: evidence.typedRegistration,
@@ -238,12 +249,13 @@ export function createDiagnosticsCapture(
       local,
       context,
       contextObservation,
-      requestInstructions: evidence.requestInstructions(sessionID) ?? "unobserved",
+      requestInstructions: (locationKnown ? evidence.requestInstructions(sessionID) : undefined) ?? "unobserved",
       guard,
       hooks,
       syncTarget,
       historyRequested: selector === "remote" || selector === "details remote",
-      persistence: evidence.gapFor(sessionID)?.slice(0, 4096) ?? "uncertain: no final-write guarantee",
+      persistence: persistence?.slice(0, 4096) ?? "uncertain: no final-write guarantee",
+      readReminder: locationKnown ? evidence.readReminder(sessionID) : undefined,
     } satisfies DiagnosticsSnapshot;
     return renderHealthReport(snapshot, now(), selector === "details" || selector === "details remote");
   };

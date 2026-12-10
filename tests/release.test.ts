@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -227,6 +228,21 @@ describe("release artifact identity", () => {
     expect(rejectedSmoke.code).toBe(1);
     expect(rejectedSmoke.stderr).toContain("Provided archive checksum differs");
     expect((await fs.readdir(smokeScratch)).filter((entry) => entry !== "bun")).toEqual([]);
+
+    const unpacked = join(root, "unpacked");
+    await fs.mkdir(unpacked);
+    const extract = await run(["tar", "-xzf", prepared.path, "package"], unpacked);
+    expect(extract.code, extract.stderr).toBe(0);
+    await fs.writeFile(join(unpacked, "review-note.txt"), "Release inventory fixture\n");
+    const extraFileArchive = join(root, "extra-file.tgz");
+    const repack = await run(["tar", "-czf", extraFileArchive, "package", "review-note.txt"], unpacked);
+    expect(repack.code, repack.stderr).toBe(0);
+    const extraFileDigest = createHash("sha256")
+      .update(await fs.readFile(extraFileArchive))
+      .digest("hex");
+    await expect(verifyReleaseArchive(projectDirectory, extraFileArchive, extraFileDigest)).rejects.toThrow(
+      "Release archive inventory differs",
+    );
 
     const npmDirectory = join(root, "npm-pack-rehearsal");
     await fs.mkdir(npmDirectory);

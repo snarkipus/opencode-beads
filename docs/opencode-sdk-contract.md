@@ -79,6 +79,12 @@ records the native cases and the fork/revert request observations.
 
 The 2.5.1 marker covers the [tagged release](https://github.com/anomalyco/opencode/releases/tag/v2.5.1) at `d98c6c183c72d0f9aa66108721b2a27c04936df2`. The JavaScript plugin loader is unchanged. SDK changes include GUI icon names. Host changes include Code Mode subcall interruption status and top-level repair routing, plus an additive environment-secret migration and a transient blob-hash migration retry. See the [bounded qualification](compatibility-evidence.md#opencode-251-native-qualification).
 
+When reviewing the next OpenCode qualification baseline, check the root
+`packageManager` in that exact release tag. Review any change to the exact Bun
+version before updating the local [development pin](../package.json), which CI and
+release workflows also read. The [OpenCode v2.5.1 manifest](https://github.com/anomalyco/opencode/blob/v2.5.1/package.json)
+pins `bun@1.4.4`.
+
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
 using the complete paginated release list with only tag/draft/prerelease metadata.
 It ignores legacy 1.x and separately named component releases: GitHub's

@@ -52,6 +52,7 @@ export interface DiagnosticsSnapshot {
   skill?: {
     failure?: string;
     effective?: string[] | "unavailable" | "unavailable: registry lookup failed";
+    membership?: { ocBeads: boolean; beads: boolean };
     collision?: string;
   };
   typedContinuity?: string;
@@ -71,6 +72,7 @@ export interface DiagnosticsSnapshot {
   syncTarget?: SyncTargetObservation;
   historyRequested?: boolean;
   persistence?: string;
+  readReminder?: string;
 }
 
 type FindingClass =
@@ -529,10 +531,10 @@ function assessSkill(
   observedAt: string,
 ): { row: Row; findings: Finding[] } {
   const shared = sharedSkill === "missing" ? "absent" : (sharedSkill ?? "not observed");
-  const effective = Array.isArray(skill?.effective) ? skill.effective : undefined;
+  const membership = skill?.membership;
   const collision = skill?.collision?.startsWith("skill-collision") ? skill.collision : undefined;
   const findings: Finding[] = [];
-  if (effective?.includes("beads"))
+  if (membership?.beads)
     findings.push({
       id: "shared-skill-effective",
       module: "plugin",
@@ -557,9 +559,9 @@ function assessSkill(
 
   if (skill?.failure) return { row: ["Skill", 2, "unavailable"], findings };
   if (collision) return { row: ["Skill", 1, `oc-beads overridden · shared: ${shared}`], findings };
-  if (!effective) return { row: ["Skill", null, `registry not observed · shared: ${shared}`], findings };
+  if (!membership) return { row: ["Skill", null, `registry not observed · shared: ${shared}`], findings };
 
-  const active = effective.includes("oc-beads");
+  const active = membership.ocBeads;
   return {
     row: [
       "Skill",
@@ -753,6 +755,9 @@ function interpretHealthReport(snapshot: DiagnosticsSnapshot, time: string) {
   if (guidance.action) actions.push(guidance.action);
   const gap = snapshot.persistence !== "uncertain: no final-write guarantee" ? snapshot.persistence : undefined;
   if (gap) pluginRows.push(["Write outcomes", 1, gap.length > 180 ? `${gap.slice(0, 177)}...` : gap]);
+  const reminder = snapshot.readReminder;
+  if (reminder)
+    pluginRows.push(["Read outcomes", 1, reminder.length > 180 ? `${reminder.slice(0, 177)}...` : reminder]);
   beadsRows.push(guardAssessment.cliRow, guardAssessment.workspaceRow);
   if (guardAssessment.summary) comments.push(guardAssessment.summary);
   if (guardAssessment.action) actions.push(guardAssessment.action);
@@ -878,6 +883,7 @@ Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to requ
 | Context | Cached load state/version: Loaded, Loaded under a differing bd version (mismatch), Not yet loaded, Loading, Empty, Withheld, Failed or Session lookup failed. Withheld/failure is unhealthy; missing evidence is neutral. For version differences use the next session or configured idle refresh, then check Context; normal full prime may open a store. |
 | AGENTS Configured | Bounded root AGENTS.md (or confirmed session directory) recognized full/minimal/Codex bd markers: bd block, duplicate bd blocks (repeated full blocks, mismatch), no bd block, no AGENTS.md, unreadable or truncated (neutral). Markers do not establish complete guidance or runtime harness availability. Review customization before edits; check root and last-request scope/counts/times in details. |
 | Write outcomes | Existing unresolved write evidence only (mismatch). Inspect actual operation/readback before any retry; this row is absent without a recorded gap. |
+| Read outcomes | Failed or incomplete typed read awaiting a request reminder (mismatch). Inspect current state before relying on the outcome. |
 | bd CLI | Native version observation: supported version, below minimum 1.3.1 or not found. Install/upgrade only in an authorized workflow; check bd version and a new session. |
 | Workspace | Config-only native context: Located, Not initialized, Probe failed, Withheld or not observed. Located identifies a directory, not database integrity. Review location/context evidence; onboarding is human-directed, never automatic repair. |
 | Recorded bd version | Neutral observation of bounded .local_version under resolved beads_dir: equals CLI, differs from CLI, none, unreadable, unsupported, truncated or unavailable. Review native upgrade guidance only for a difference. This is no schema or maintenance diagnosis. |

@@ -174,10 +174,10 @@ export async function validateReleaseMetadata(
 }
 
 /**
- * Build the sorted list of archive entries from the fixed root files and packaged trees.
+ * Build the sorted package-relative file paths from the fixed root files and packaged trees.
  * @param projectDirectory Project tree to inventory.
  */
-async function expectedArchiveInventory(projectDirectory: string): Promise<string[]> {
+async function expectedPackageFiles(projectDirectory: string): Promise<string[]> {
   const expected = ["LICENSE", "README.md", "package.json"];
   for (const directory of ["src", "assets/oc-beads"]) {
     expected.push(...(await filesBelow(path.join(projectDirectory, directory))).map((file) => `${directory}/${file}`));
@@ -196,24 +196,40 @@ async function archiveSha256(archivePath: string): Promise<string> {
 }
 
 /**
+ * Check every non-directory archive member against the expected package files.
+ * @param projectDirectory Project tree used for the comparison.
+ * @param archive Absolute path to the archive.
+ * @param label Name of the artifact in an inventory mismatch.
+ * @returns The expected package-relative paths for comparison after installation.
+ */
+export async function checkArchiveInventory(
+  projectDirectory: string,
+  archive: string,
+  label: string,
+): Promise<string[]> {
+  const listed = await capture(["tar", "-tzf", archive], projectDirectory);
+  const inventory = listed
+    .split(/\r?\n/)
+    .filter((entry) => entry && !entry.endsWith("/"))
+    .sort();
+  const expected = await expectedPackageFiles(projectDirectory);
+  const expectedMembers = expected.map((file) => `package/${file}`);
+  if (inventory.join("\0") !== expectedMembers.join("\0")) {
+    throw new Error(
+      `${label} inventory differs:\nexpected ${expectedMembers.join("\n")}\nactual ${inventory.join("\n")}`,
+    );
+  }
+  return expected;
+}
+
+/**
  * Check the packed inventory and manifest against the project, then return the archive path and digest.
  * @param projectDirectory Project tree used for the comparison.
  * @param archivePath Absolute path or path relative to the project directory.
  */
 export async function inspectReleaseArchive(projectDirectory: string, archivePath: string): Promise<ReleaseArchive> {
   const archive = path.resolve(projectDirectory, archivePath);
-  const listed = await capture(["tar", "-tzf", archive], projectDirectory);
-  const inventory = listed
-    .split(/\r?\n/)
-    .filter((entry) => entry.startsWith("package/") && !entry.endsWith("/"))
-    .map((entry) => entry.slice("package/".length))
-    .sort();
-  const expected = await expectedArchiveInventory(projectDirectory);
-  if (inventory.join("\0") !== expected.join("\0")) {
-    throw new Error(
-      `Release archive inventory differs:\nexpected ${expected.join("\n")}\nactual ${inventory.join("\n")}`,
-    );
-  }
+  await checkArchiveInventory(projectDirectory, archive, "Release archive");
 
   const packedManifest = JSON.parse(
     await capture(["tar", "-xOzf", archive, "package/package.json"], projectDirectory),

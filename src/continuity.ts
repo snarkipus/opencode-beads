@@ -283,18 +283,20 @@ function validate(operation: Operation, input: unknown): Data {
 }
 
 /**
- * Build direct CLI argument arrays before invocation-scoped flags are added. Get uses one command per ID;
- * bounded find views request one extra row so the decoder can detect truncation.
+ * Build canonical CLI arguments with invocation flags before any explicit terminator.
+ * Get uses one command per ID; bounded find views request one extra row to detect truncation.
  *
  * @param operation - Operation that selects the CLI command form.
  * @param d - Input already checked by the operation validator.
+ * @param actor - Derived executor for writes, omitted for reads.
  */
-function argv(operation: Operation, d: Data): string[][] {
+function argv(operation: Operation, d: Data, actor?: string): string[][] {
+  const executionFlags = ["--json", ...(actor === undefined ? [] : ["--actor", actor]), "--sandbox"];
   const flags = (value: Data, mapping: Record<string, string>): string[] =>
     Object.entries(mapping).flatMap(([key, flag]) => (value[key] === undefined ? [] : [flag, String(value[key])]));
   switch (operation) {
     case "get":
-      return (d.ids as string[]).map((id) => ["show", id, "--json"]);
+      return (d.ids as string[]).map((id) => ["show", id, ...executionFlags]);
     case "find":
       return [
         [
@@ -302,7 +304,7 @@ function argv(operation: Operation, d: Data): string[][] {
           ...flags(d, { parent: "--parent", assignee: "--assignee", status: "--status" }),
           ...(d.labels ? ["--label", (d.labels as string[]).join(",")] : []),
           ...(d.view === "blocked" ? [] : ["--limit", String(Number(d.limit ?? 20) + 1)]),
-          "--json",
+          ...executionFlags,
           ...(d.view === "search" ? ["--", String(d.text)] : []),
         ],
       ];
@@ -315,13 +317,13 @@ function argv(operation: Operation, d: Data): string[][] {
           "--direction",
           String(d.direction),
           ...(d.types ? ["--type", String((d.types as string[])[0])] : []),
-          "--json",
+          ...executionFlags,
         ],
       ];
     case "claim":
-      return [["update", String(d.id), "--claim", "--json"]];
+      return [["update", String(d.id), "--claim", ...executionFlags]];
     case "note":
-      return [["update", String(d.id), "--append-notes", String(d.text), "--json"]];
+      return [["update", String(d.id), "--append-notes", String(d.text), ...executionFlags]];
     case "update": {
       const set = d.set as Data;
       return [
@@ -336,12 +338,12 @@ function argv(operation: Operation, d: Data): string[][] {
                 v,
               ]) ?? [],
           ),
-          "--json",
+          ...executionFlags,
         ],
       ];
     }
     case "close":
-      return [["close", String(d.id), "--reason", String(d.reason), "--json"]];
+      return [["close", String(d.id), "--reason", String(d.reason), ...executionFlags]];
     case "create":
       return [
         [
@@ -360,15 +362,15 @@ function argv(operation: Operation, d: Data): string[][] {
           }),
           ...(d.discoveredFrom ? ["--deps", `discovered-from:${d.discoveredFrom}`] : []),
           ...(d.labels ? ["--labels", (d.labels as string[]).join(",")] : []),
-          "--json",
+          ...executionFlags,
         ],
       ];
     case "memories":
-      return [["memories", "--json", "--", ...(d.search === undefined ? [] : [String(d.search)])]];
+      return [["memories", ...executionFlags, "--", ...(d.search === undefined ? [] : [String(d.search)])]];
     case "recall":
-      return [["recall", String(d.key), "--json"]];
+      return [["recall", String(d.key), ...executionFlags]];
     case "remember":
-      return [["remember", "--key", String(d.key), "--json", "--", String(d.text)]];
+      return [["remember", "--key", String(d.key), ...executionFlags, "--", String(d.text)]];
   }
 }
 
@@ -377,7 +379,6 @@ interface OperationDefinition {
   write: boolean;
   input: JS;
   output: JS;
-  argv(data: Data): string[][];
   normalize(data: Data, stdout: string, actor: string): Partial<ContinuityResult>;
 }
 /** Reject an unsupported reply without implying that a write did not land. */
@@ -578,7 +579,6 @@ const OPERATIONS: OperationDefinition[] = (Object.keys(inputs) as Operation[]).m
     write,
     input: inputs[name],
     output: outputFor(name, write),
-    argv: (d) => argv(name, d),
     normalize: (d, stdout, actor) => normalize(name, d, stdout, actor),
   };
 });
@@ -691,11 +691,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         const data = validate(operation, input);
         const write = definition.write;
         const actor = executorActor(context);
-        const commands = definition.argv(data).map((args) => {
-          const terminator = args.indexOf("--");
-          args.splice(terminator < 0 ? args.length : terminator, 0, ...(write ? ["--actor", actor] : []), "--sandbox");
-          return args;
-        });
+        const commands = argv(operation, data, write ? actor : undefined);
         const target =
           operation === "get"
             ? (data.ids as string[])
@@ -745,9 +741,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           return canonical(directory);
         }
 
-        /** Withhold execution unless the native CLI and workspace guard reports ready. */
         async function assertGuard(): Promise<void> {
           const guard = await checkBeadsStore(directory, runtime);
+          // Cancellation takes precedence over a store hold.
+          signal.throwIfAborted();
           if (guard.kind !== "ready") throw new Error(`Beads store held: ${guard.kind}`);
         }
 

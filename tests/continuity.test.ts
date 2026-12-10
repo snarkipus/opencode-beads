@@ -33,12 +33,13 @@ function fixture(realpath: ContinuityDependencies["realpath"] = async (path) => 
   let directory = "/project";
   const version = mock(async () => "bd version 1.3.1");
   let workspace = '{"beads_dir":"/project/.beads","backend":"dolt","dolt_mode":"embedded","database":"beads"}';
+  const probe = mock(async () => workspace);
   const reply = mock(async (_args: readonly string[]) => "{}");
   const permission = mock<ContinuityHost["permission"]["assert"]>(async () => {});
   const acknowledged = mock<NonNullable<ContinuityDependencies["acknowledged"]>>(() => {});
   const bd = mock(async (_cwd: string, args: readonly string[], _options?: PrimeExecutionOptions) => {
     if (args[0] === "version") return version();
-    if (args[0] === "context") return workspace;
+    if (args[0] === "context") return probe();
     return reply(args);
   });
   const host = {
@@ -86,6 +87,7 @@ function fixture(realpath: ContinuityDependencies["realpath"] = async (path) => 
       directory = value;
     },
     version,
+    probe,
     workspace: (value: string) => {
       workspace = value;
     },
@@ -222,9 +224,9 @@ const cases: Array<{
   },
   {
     name: "close",
-    input: { id: "task-1", reason: "Accepted" },
+    input: { id: "task-1", reason: "--" },
     cli: [{ ...row, status: "closed" }],
-    args: ["close", "task-1", "--reason", "Accepted", "--json", "--actor", actor, "--sandbox"],
+    args: ["close", "task-1", "--reason", "--", "--json", "--actor", actor, "--sandbox"],
     result: {
       status: "acknowledged",
       target: "task-1",
@@ -485,25 +487,33 @@ describe("continuity spawn decisions", () => {
     expect(f.acknowledged).not.toHaveBeenCalled();
   });
 
-  test("cancellation after note approval still prevents spawn", async () => {
-    const f = fixture();
-    const abort = new AbortController();
-    const secondGuard = Promise.withResolvers<void>();
-    const version = Promise.withResolvers<string>();
-    f.permission.mockImplementation(async () => {
-      f.version.mockImplementation(() => {
-        secondGuard.resolve();
-        return version.promise;
+  test("a failed guard or cancellation during the workspace probe after approval prevents spawn", async () => {
+    for (const outcome of ["failed", "cancelled", "ready after cancellation"] as const) {
+      const f = fixture();
+      const abort = new AbortController();
+      const probing = Promise.withResolvers<void>();
+      const workspace = Promise.withResolvers<string>();
+      f.permission.mockImplementation(async () => {
+        f.probe.mockImplementation(() => {
+          probing.resolve();
+          return workspace.promise;
+        });
       });
-    });
-    const pending = f.execute("note", note, invocation(abort.signal));
-    await secondGuard.promise;
-    abort.abort();
-    version.resolve("1.3.1");
-    await expect(pending).rejects.toBe(abort.signal.reason);
-    expect(f.permission).toHaveBeenCalledTimes(1);
-    expect(f.spawns()).toHaveLength(0);
-    expect(f.acknowledged).not.toHaveBeenCalled();
+      const pending = f.execute("note", note, invocation(abort.signal));
+      await probing.promise;
+      if (outcome === "failed") {
+        workspace.reject(new Error("fixture probe failed"));
+        await expect(pending).rejects.toThrow("Beads store held: probe-failed");
+      } else {
+        abort.abort(new Error("fixture cancelled"));
+        if (outcome === "cancelled") workspace.reject(abort.signal.reason);
+        else workspace.resolve('{"beads_dir":"/project/.beads"}');
+        await expect(pending).rejects.toBe(abort.signal.reason);
+      }
+      expect(f.permission).toHaveBeenCalledTimes(1);
+      expect(f.spawns()).toHaveLength(0);
+      expect(f.acknowledged).not.toHaveBeenCalled();
+    }
   });
 
   test("batch get requests one approval for both IDs and rechecks location before the next spawn", async () => {

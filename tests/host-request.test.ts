@@ -16,6 +16,15 @@ test("refreshes recovery state for external changes, isolates fork/move/audience
   Object.assign(f.ctx.session, { get: async () => sessionInfo(directory) });
   const prime = mock(async () => output);
   const cleanup = await setupBeads(f.ctx, { runtime: { guard: async () => ({ kind: "ready" }), prime } });
+  const agentLookupStarted = Promise.withResolvers<void>();
+  const finishAgentLookup = Promise.withResolvers<void>();
+  f.ctx.agent.get = async (request) => {
+    if (request.agentID === "pending-agent") {
+      agentLookupStarted.resolve();
+      await finishAgentLookup.promise;
+    }
+    return f.agentGet(request);
+  };
   await f.request("s1", "build");
   await f.request("s10", "build");
   output = "EXTERNAL CHANGE";
@@ -31,10 +40,21 @@ test("refreshes recovery state for external changes, isolates fork/move/audience
   const count = prime.mock.calls.length;
   await f.events.emit({ type: "session.execution.interrupted", data: { sessionID: "s1" } });
   expect(prime).toHaveBeenCalledTimes(count);
+  const retired = f.request("s1", "pending-agent");
+  await agentLookupStarted.promise;
   directory = "/elsewhere";
   await f.events.emit({ type: "session.moved", data: { sessionID: "s1" } });
   expect(await f.request("s1", "build")).toEqual([]);
-  expect(prime).toHaveBeenCalledTimes(count);
+  finishAgentLookup.resolve();
+  const retiredResult = await retired;
+  expect({ published: retiredResult.length > 0, primeCalls: prime.mock.calls.length - count }).toEqual({
+    published: false,
+    primeCalls: 0,
+  });
+  directory = "/project";
+  output = "VALID REQUEST";
+  expect((await f.request("s1", "build"))[0]).toContain("VALID REQUEST");
+  expect(prime).toHaveBeenCalledTimes(count + 1);
   await cleanup();
 });
 
