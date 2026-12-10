@@ -56,6 +56,8 @@ test.skipIf(process.platform === "win32")("only the allocator cleans scratch aft
           PATH: `${bin}:/usr/bin:/bin`,
           HOME: unowned,
           TMPDIR: scratch,
+          // Bun's transpiler runs before the allocator and needs its own fixture-owned cache.
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: join(directory, "bun-cache"),
           BD_CONTRACT_ROOT: unowned,
           BEADS_DIR: unowned,
         },

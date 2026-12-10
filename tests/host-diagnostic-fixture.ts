@@ -15,7 +15,7 @@ export function presentationFixture() {
       missing: [],
       mismatches: [],
     },
-    skill: { effective: ["oc-beads"], collision: "none detected" },
+    skill: { effective: ["oc-beads"], membership: { ocBeads: true, beads: false }, collision: "none detected" },
     typedContinuity: "enabled: qualified beta registration",
     typedRegistration: "registered: beads namespace, code-mode-only",
     requestCapability: { agent: "build", capabilities: { execute: true } },

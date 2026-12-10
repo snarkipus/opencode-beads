@@ -175,6 +175,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
   // Sessions that have received Beads context; their compaction summaries should keep Beads state.
   const contextRecipients = new Map<string, Set<string>>();
   const recoveryCues = new Map<string, string>();
+  const readReminders = new Map<string, string>();
   const references = new Map<string, Set<string>>();
   const gaps = new Map<string, Set<string>>();
   const workflowSnapshotReads = new Map<string, symbol>();
@@ -258,6 +259,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
           requestCapability: (sessionID) => requestCapabilities.get(sessionID),
           requestInstructions: (sessionID) => requestInstructions.get(sessionID),
           gapFor,
+          readReminder: (sessionID) => readReminders.get(sessionID),
         },
       );
       const definitions = createBeadsCommands(
@@ -464,7 +466,6 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
         if (!canRestoreWorkflowSnapshots(event, snapshotGeneration, info)) return;
       } catch {
         if (abort.signal.aborted) return;
-        forgetSession(event.sessionID);
         expandWorkflowSnapshots(event, []);
         if (!abort.signal.aborted)
           event.system.push({
@@ -501,9 +502,10 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
         .map((part) => part.text ?? "")
         .join("\n"),
     );
-    const text = await controller.systemFor(event.sessionID, event.agent, capabilities);
+    const isCurrent = () => workflowSnapshotReads.get(event.sessionID) === snapshotGeneration;
+    const text = await controller.systemFor(event.sessionID, event.agent, capabilities, isCurrent);
     let replaced = 0;
-    if (abort.signal.aborted) return;
+    if (abort.signal.aborted || !isCurrent()) return;
     if (!text) {
       requestInstructions.set(event.sessionID, {
         at: now(),
@@ -528,17 +530,20 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     });
     event.system.push({ type: "text", text });
     const cue = recoveryCues.get(event.sessionID);
+    const readReminder = readReminders.get(event.sessionID);
     const gap = gapFor(event.sessionID);
-    if (cue || gap) {
+    if (cue || readReminder || gap) {
       const recovery = [
         cue,
+        readReminder,
         gap && `Known persistence gaps: inspect durable state before another write; do not blindly retry.\n${gap}`,
       ]
         .filter(Boolean)
         .join("\n");
       event.system.push({ type: "text", text: `<beads-recovery>${recovery}</beads-recovery>` });
-      // Consume the delivered cue. Persistence gaps remain available for later requests.
+      // Consume the delivered reminders. Persistence gaps remain available for later requests.
       recoveryCues.delete(event.sessionID);
+      readReminders.delete(event.sessionID);
     }
   }
 
@@ -555,7 +560,6 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
         if (!canRestoreWorkflowSnapshots(event, snapshotGeneration, info)) return;
       } catch {
         if (abort.signal.aborted) return;
-        forgetSession(event.sessionID);
         expandWorkflowSnapshots(event, []);
         return;
       }
@@ -569,10 +573,11 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
       event.system.push({ type: "text", text: BEADS_COMPACTION_GUIDANCE });
       const known = references.get(event.sessionID);
       const gap = gapFor(event.sessionID);
-      if (known?.size || gap)
+      const readReminder = readReminders.get(event.sessionID);
+      if (known?.size || gap || readReminder)
         event.system.push({
           type: "text",
-          text: `<beads-references>${JSON.stringify({ references: [...(known ?? [])], gap: gap ?? "No final-write guarantee; only earlier acknowledgements are known." })}</beads-references>`,
+          text: `<beads-references>${JSON.stringify({ references: [...(known ?? [])], gap: gap ?? "No final-write guarantee; only earlier acknowledgements are known.", readReminder })}</beads-references>`,
         });
     }
   }
@@ -592,20 +597,31 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     const values = references.get(sessionID) ?? new Set<string>();
     const recordKind = ["remember", "recall", "memories"].includes(result.operation) ? "memory" : "task";
     if (["acknowledged", "found", "landed-uncommitted"].includes(result.status)) {
-      if (result.reference) values.add(`${recordKind}:${result.reference}`);
-      if (result.operation === "get") for (const id of Object.keys(result.issues ?? {})) values.add(`task:${id}`);
-      if (result.operation === "find") for (const row of result.records ?? []) values.add(`task:${row.id}`);
+      const ids: unknown[] = result.reference ? [result.reference] : [];
+      if (result.operation === "get") ids.push(...Object.keys(result.issues ?? {}));
+      if (result.operation === "find") ids.push(...(result.records ?? []).map((row) => row.id));
+      for (const id of ids.filter(isRecoveryID)) values.add(`${recordKind}:${id}`);
     }
     while (values.size > 32) values.delete(values.values().next().value!);
     if (values.size) references.set(sessionID, values);
-    if (["uncertain", "failed", "landed-uncommitted"].includes(result.status) || result.complete === false) {
-      const detail = `${result.operation} ${JSON.stringify(result.target)}${result.actor ? ` actor=${result.actor}` : ""}: ${result.status}; ${result.detail ?? (result.complete === false ? "partial result; inspect failed IDs/completeness" : "commit not confirmed")}`;
-      if (write) recordGap(sessionID, detail);
-      else
-        recoveryCues.set(
-          sessionID,
-          `Inspect current ${recordKind} state before relying on this outcome: ${detail}. Do not retry an uncertain write blindly.`,
-        );
+    if (result.complete !== false && !["uncertain", "failed", "landed-uncommitted"].includes(result.status)) return;
+
+    const target = result.reference ?? result.target;
+    const ids = Array.isArray(target) ? (result.failed?.map(({ id }) => id) ?? target) : [target];
+    const identifiers = ids.filter(isRecoveryID);
+    const status = result.complete === false ? `${result.status} (incomplete)` : result.status;
+    if (write) {
+      const detail = `${[result.operation, ...identifiers, ...(result.actor ? [`actor=${result.actor}`] : [])].join(" ")}: ${status}`;
+      const readback =
+        result.operation === "create" ? "Search for the issue and read it back" : "Inspect durable state";
+      recordGap(sessionID, `${detail}. ${readback} before another write; do not blindly retry.`);
+    } else {
+      // Keep status and completeness visible when diagnostics clips a long list of IDs.
+      const targets = identifiers.length ? ` [${identifiers.join(", ")}]` : "";
+      readReminders.set(
+        sessionID,
+        `Inspect current ${recordKind} state before relying on this outcome: ${result.operation}: ${status}${targets}.`,
+      );
     }
   }
 
@@ -680,6 +696,14 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
   }
 
   /**
+   * Keep short identifiers whole so a clipped identifier cannot be mistaken for another record.
+   * @param value Candidate issue ID or memory key from a typed result.
+   */
+  function isRecoveryID(value: unknown): value is string {
+    return typeof value === "string" && value.length <= 128 && /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(value);
+  }
+
+  /**
    * Discard location-bound session state and invalidate pending snapshot reads.
    * @param sessionID Session whose cached state and observations are no longer reusable.
    */
@@ -688,6 +712,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     contextRecipients.delete(sessionID);
     references.delete(sessionID);
     recoveryCues.delete(sessionID);
+    readReminders.delete(sessionID);
     gaps.delete(sessionID);
     workflowSnapshotReads.delete(sessionID);
     requestCapabilities.delete(sessionID);
@@ -709,6 +734,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     controller.dispose();
     contextRecipients.clear();
     recoveryCues.clear();
+    readReminders.clear();
     references.clear();
     gaps.clear();
     workflowSnapshotReads.clear();

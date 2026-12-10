@@ -135,19 +135,25 @@ describe("runBdPrime", () => {
 });
 
 test.skipIf(process.platform === "win32")(
-  "diagnostic overlay reaches a POSIX child while ordinary execution inherits its parent",
+  "the POSIX bd child uses plain JSON, preserves environment overlays, and stays owned without ps",
   async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "bd-env-"));
     const binary = path.join(directory, "bd");
     await writeFile(
       binary,
-      '#!/bin/sh\nprintf "%s|%s|%s|%s" "$BD_DISABLE_METRICS" "$BD_DISABLE_EVENT_FLUSH" "$OTEL_SDK_DISABLED" "$DIAGNOSTIC_TEST_SENTINEL"\n',
+      `#!/bin/sh
+if [ "$1" = "fixture" ]; then
+  exec "$2" -e 'setInterval(() => {}, 1000)'
+fi
+printf '%s|%s|%s|%s|%s' "$BD_DISABLE_METRICS" "$BD_DISABLE_EVENT_FLUSH" "$OTEL_SDK_DISABLED" "$DIAGNOSTIC_TEST_SENTINEL" "$BD_JSON_ENVELOPE"
+`,
     );
     await chmod(binary, 0o755);
     const code = `import { runBd } from ${JSON.stringify(new URL("../src/prime.ts", import.meta.url).href)};
 const overlay = ${JSON.stringify(DIAGNOSTIC_ENV)};
-console.log(await runBd(${JSON.stringify(directory)}, ["version"], { env: overlay }));
-console.log(await runBd(${JSON.stringify(directory)}, ["prime"]));`;
+console.log(await runBd(${JSON.stringify(directory)}, ["hooks", "list", "--json"], { env: overlay }));
+console.log(await runBd(${JSON.stringify(directory)}, ["context", "--json"]));
+console.log(process.env.BD_JSON_ENVELOPE);`;
     try {
       const child = Bun.spawn([process.execPath, "-e", code], {
         cwd: directory,
@@ -163,14 +169,55 @@ console.log(await runBd(${JSON.stringify(directory)}, ["prime"]));`;
           BD_DISABLE_EVENT_FLUSH: "true",
           OTEL_SDK_DISABLED: "TRUE",
           DIAGNOSTIC_TEST_SENTINEL: "preserved",
+          BD_JSON_ENVELOPE: "1",
         },
       });
       const output = await new Response(child.stdout).text();
       const errors = await new Response(child.stderr).text();
       expect({ exit: await child.exited, output, errors }).toEqual({
         exit: 0,
-        output: "1|1|true|preserved\ntrue|true|TRUE|preserved\n",
+        output: "1|1|true|preserved|0\ntrue|true|TRUE|preserved|0\n1\n",
         errors: "",
+      });
+      const abortWithoutPs = `import { runBd } from ${JSON.stringify(new URL("../src/prime.ts", import.meta.url).href)};
+let owned;
+Bun.spawn = new Proxy(Bun.spawn, {
+  apply(spawn, receiver, args) {
+    // Observe the handle from the real spawn so even a failing test can reap its child.
+    owned = Reflect.apply(spawn, receiver, args);
+    return owned;
+  },
+});
+const stop = new AbortController();
+const reason = new Error("fixture cancellation");
+const pending = runBd(process.cwd(), ["fixture", process.execPath], { signal: stop.signal });
+stop.abort(reason);
+const error = await pending.catch((error) => error);
+console.log(JSON.stringify({
+  psAvailable: Boolean(Bun.which("ps")),
+  cancelled: error === reason,
+  outcome: error?.message,
+  signal: owned?.signalCode,
+}));
+if (owned && owned.exitCode === null && owned.signalCode === null) {
+  owned.kill("SIGKILL");
+  await owned.exited;
+}`;
+      const withoutPs = Bun.spawn([process.execPath, "--no-env-file", "-e", abortWithoutPs], {
+        cwd: directory,
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { PATH: directory, HOME: directory, TMPDIR: directory },
+      });
+      const [observation, stderr, exit] = await Promise.all([
+        withoutPs.stdout.text(),
+        withoutPs.stderr.text(),
+        withoutPs.exited,
+      ]);
+      expect({ exit, stderr, observation: JSON.parse(observation) }).toEqual({
+        exit: 0,
+        stderr: "",
+        observation: { psAvailable: false, cancelled: true, outcome: "fixture cancellation", signal: "SIGKILL" },
       });
     } finally {
       await rm(directory, { recursive: true, force: true });

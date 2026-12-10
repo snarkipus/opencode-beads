@@ -41,9 +41,15 @@ export interface ContextController {
    * @param sessionID Session requesting context, also part of the cache key.
    * @param agentID Requesting agent used to select the audience and render attribution.
    * @param capabilities Tool visibility observed for this request, if known.
+   * @param isCurrent Whether the request still belongs to the host's current session lifecycle.
    * @returns Context or a notice, or `undefined` when nothing should be added.
    */
-  systemFor(sessionID: string, agentID: string, capabilities?: RequestCapabilities): Promise<string | undefined>;
+  systemFor(
+    sessionID: string,
+    agentID: string,
+    capabilities?: RequestCapabilities,
+    isCurrent?: () => boolean,
+  ): Promise<string | undefined>;
   /** Abort and drop this session's context entries and clear the shared agent-mode cache. */
   invalidate(sessionID: string): void;
   /** Same cache cleanup as {@link invalidate}, used when a session is deleted. */
@@ -199,10 +205,10 @@ export function createContextController(
   }
 
   return {
-    async systemFor(sessionID, agentID, capabilities) {
+    async systemFor(sessionID, agentID, capabilities, isCurrent) {
       if (disposed) return undefined;
       const audience = await audienceFor(sessionID, agentID);
-      if (!audience || disposed) return undefined;
+      if (!audience || disposed || isCurrent?.() === false) return undefined;
 
       const key = `${sessionID}\0${audience}`;
       const current = now();

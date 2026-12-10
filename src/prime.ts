@@ -80,13 +80,13 @@ export interface PrimeExecutionOptions {
  * Spawn a detached child with piped output and use a verified process group when available.
  * @param directory Child working directory.
  * @param args Arguments after the executable.
- * @param env Overrides merged into the inherited child environment.
+ * @param env Overrides merged into the inherited child environment. Plugin decoders always use plain JSON.
  * @returns The child streams, exit promise, and signal operations.
  */
 function spawnBd(directory: string, args: readonly string[], env?: NodeJS.ProcessEnv): PrimeProcess {
   const child = Bun.spawn(["bd", ...args], {
     cwd: directory,
-    ...(env ? { env: { ...process.env, ...env } } : {}),
+    env: { ...process.env, ...env, BD_JSON_ENVELOPE: "0" },
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -94,13 +94,17 @@ function spawnBd(directory: string, args: readonly string[], env?: NodeJS.Proces
   });
   let processGroupID: number | undefined;
   if (process.platform !== "win32") {
-    const group = Bun.spawnSync(["ps", "-o", "pgid=", "-p", String(child.pid)], {
-      stdout: "pipe",
-      stderr: "ignore",
-      timeout: 100,
-    });
-    const parsed = Number.parseInt(new TextDecoder().decode(group.stdout).trim(), 10);
-    if (group.exitCode === 0 && parsed === child.pid && parsed > 1) processGroupID = parsed;
+    try {
+      const group = Bun.spawnSync(["ps", "-o", "pgid=", "-p", String(child.pid)], {
+        stdout: "pipe",
+        stderr: "ignore",
+        timeout: 100,
+      });
+      const parsed = Number.parseInt(new TextDecoder().decode(group.stdout).trim(), 10);
+      if (group.exitCode === 0 && parsed === child.pid && parsed > 1) processGroupID = parsed;
+    } catch {
+      // The child is already running. Without group evidence, cancellation still owns the child handle.
+    }
   }
 
   return {

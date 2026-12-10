@@ -15,6 +15,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { checkArchiveInventory } from "./release";
 
 type StoredSessionMessage = Awaited<ReturnType<Plugin.Context["session"]["context"]>>[number];
 type StoredUserMessage = Extract<StoredSessionMessage, { type: "user" }>;
@@ -146,30 +147,6 @@ function checkInstalledManifest(manifest: typeof sourceManifest): void {
   }
 }
 
-/**
- * Compare the installed payload to the checkout trees named by the package contract.
- * @param packageDir Root of the installed package in the disposable consumer.
- */
-async function checkInstalledInventory(packageDir: string): Promise<void> {
-  const expectedPackedFiles = ["LICENSE", "README.md", "package.json"];
-  for (const directory of ["src", "assets/oc-beads"]) {
-    expectedPackedFiles.push(
-      ...(await filesBelow(path.join(projectDir, directory))).map((file) => `${directory}/${file}`),
-    );
-  }
-  const packedFiles = await filesBelow(packageDir);
-  if (packedFiles.join("\0") !== expectedPackedFiles.sort().join("\0")) {
-    throw new Error(
-      `Packed package inventory differs:\nexpected ${expectedPackedFiles.sort().join("\n")}\nactual ${packedFiles.join("\n")}`,
-    );
-  }
-  for (const excluded of ["CHANGELOG.md", "bun.lock", "tsconfig.json", "tests", "scripts", ".github"]) {
-    if (packedFiles.some((file) => file === excluded || file.startsWith(`${excluded}/`))) {
-      throw new Error(`Packed package unexpectedly includes ${excluded}`);
-    }
-  }
-}
-
 // This scope owns the consumer and any archive it packs. A supplied archive stays outside cleanup.
 const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "opencode-beads-package-"));
 try {
@@ -192,6 +169,8 @@ try {
     throw new Error(`Provided archive checksum differs: expected ${expectedArchiveChecksum}, got ${archiveChecksum}`);
   }
 
+  const expectedFiles = await checkArchiveInventory(projectDir, archive, "Packed archive");
+
   // Resolve through the consumer install so checkout resolution cannot satisfy the export checks.
   const consumerDir = path.join(tempDir, "consumer");
   await fs.mkdir(consumerDir);
@@ -206,7 +185,19 @@ try {
     await fs.readFile(path.join(packageDir, "package.json"), "utf-8"),
   ) as typeof sourceManifest;
   checkInstalledManifest(manifest);
-  await checkInstalledInventory(packageDir);
+
+  // Bun may add this regular file at the package root during the consumer install.
+  const installedEntries = await fs.readdir(packageDir, { withFileTypes: true });
+  const installMarker = installedEntries.find((entry) => entry.name === ".bun-tag");
+  if (installMarker && !installMarker.isFile()) {
+    throw new Error("Installed .bun-tag must be a regular file");
+  }
+  const installedFiles = (await filesBelow(packageDir)).filter((file) => file !== ".bun-tag");
+  if (installedFiles.join("\0") !== expectedFiles.join("\0")) {
+    throw new Error(
+      `Installed package inventory differs:\nexpected ${expectedFiles.join("\n")}\nactual ${installedFiles.join("\n")}`,
+    );
+  }
 
   const entry = Bun.resolveSync(sourceManifest.name, consumerDir);
   if (entry !== path.join(packageDir, manifest.main)) {
