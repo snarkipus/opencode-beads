@@ -8,9 +8,10 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
-Version 2.5.7 inherits the native receipts below, including the exact OpenCode
-2.5.1 run on the frozen 2.5.6 artifact. Each receipt applies to its recorded
-artifact and configuration. Local package and regression checks cover 2.5.7.
+Version 2.5.8 carries forward the native OpenCode receipts below, including the
+exact OpenCode 2.5.1 run on the frozen 2.5.6 artifact. Each receipt applies to its
+recorded artifact and configuration. Local package and regression checks cover
+2.5.8.
 
 | Exact OpenCode host | Observed coverage                                                                                              | Original report                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,6 +23,23 @@ The 2.3.0 run deferred repeated idle reports with outstanding work. The historic
 canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not an
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
+
+## Beads 1.4.0 CLI qualification
+
+The 2.5.8 candidate passed a fresh CLI contract run with Beads 1.4.0 on Linux
+x86_64 in disposable repositories with migration consent variables unset. The
+scheduled check at the 2.5.7 release commit also passed the CLI contract and
+flagged 1.4.0 for maintainer review. [Scheduled run 48956056219](https://github.com/snarkipus/opencode-beads/actions/runs/48956056219)
+
+The independent 2.5.7 observations carried forward under `opencode-beads-egfb`
+used the same native prime and typed-operation code. On an unmigrated disposable
+embedded schema-v66 store, `bd ready` refused access and full prime returned
+workflow text with a native notice that persistent memories were skipped. Typed
+`get` returned `failed` and typed `create` returned `uncertain`, with the native
+operator-consent refusal preserved in the result detail. On a separate fresh
+store, typed `create`, `get`, `claim`, `note` and `close` returned `acknowledged`.
+The receipt scope is disposable stores and the recorded operations. It excludes
+actual migrations, shared or remote upgrades, and a new live OpenCode canary.
 
 ## OpenCode 2.5.1 native qualification
 

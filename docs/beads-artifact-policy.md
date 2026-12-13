@@ -60,6 +60,8 @@ The plugin runs the active project's installed `bd prime --full` once per sessio
 
 This is context-preserving atomic delegation: the primary OpenCode thread retains planning context, decisions, and control while `beads-task-agent` processes exactly one Bead per invocation. In the absence of an external orchestrator, that boundary intentionally favors Bead atomicity and context preservation over broad autonomous execution. An orchestrator may repeat the one-Bead cycle, but should preserve the worker boundary.
 
+Beads 1.4.0 can emit workflow guidance and a native skipped-memories notice even when its schema consent gate refuses issue operations. The installed CLI owns that decision and the adapter preserves its output. See [operator upgrade guidance](user-guide.md#native-beads-store-behavior) and the [CLI qualification evidence](compatibility-evidence.md#beads-140-cli-qualification).
+
 The registered task agent also carries a bounded static quick reference, analogous to Codex's managed `AGENTS.md` section and Claude Code's bundled skill, so it can discover `ready`, `show`, atomic claim, discovered follow-up, validation before closure, close, and manual `bd prime` recovery without consumer-owned instructions. The shared runtime layer additionally prohibits automatic commit, push, or Dolt synchronization unless current instructions or repository policy explicitly require it. It does not embed the complete prime workflow. If full prime fails or returns no content, automatic injection is retried later, and the task-agent fallback remains available.
 
 The full `bd` command surface remains CLI-only. OpenCode receives no generated tool per subcommand, no embedded database API, and no bundled Beads binary.

@@ -17,16 +17,18 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.5.7. Admission does not mean every host patch was tested.
+The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.5.8. Admission does not mean every host patch was tested.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
 | OpenCode | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Compatibility evidence](docs/compatibility-evidence.md) |
-| `bd` CLI | 1.3.1 through 1.x | 1.3.4 baseline |
+| `bd` CLI | 1.3.1 through 1.x | 1.4.0 CLI contract baseline |
 
 The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/actions/workflows/beads-contract.yml) checks the latest stable Beads CLI contract plus tests, typecheck, and packaged fixture smoke against newest stable OpenCode's exact published SDK. New releases are flagged for human review even if checks pass. Live-host qualification is separate; see [compatibility evidence](docs/compatibility-evidence.md) and [Compatibility](docs/user-guide.md#compatibility).
 
 ## Installation
+
+For existing Beads stores, back up with the current CLI before upgrading it. Beads 1.4.0 requires operator consent for a one-way schema migration. See [native store behavior](docs/user-guide.md#native-beads-store-behavior).
 
 1. Install the [`bd` CLI](https://github.com/gastownhall/beads/blob/main/docs/getting-started/installation.md), then initialize each project:
 
@@ -41,7 +43,7 @@ The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/action
 
    ```json
    {
-     "plugins": ["@snarkipus/opencode-beads@2.5.7"]
+     "plugins": ["@snarkipus/opencode-beads@2.5.8"]
    }
    ```
 
