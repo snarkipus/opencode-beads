@@ -51,6 +51,16 @@ automatically. Preserve the diagnostic and ask the authorized owner to choose a
 supported recovery. The plugin's context guard is not permission to bypass the
 same restriction through a shell command.
 
+For a Beads 1.4.0 schema refusal, report the native detail and defer the one-way
+upgrade to the operator. The operator backs up outside `.beads/` with the
+existing CLI before upgrading, coordinates shared clients, and designates one
+migrating clone per synced database. `bd migrate schema` gives consent without
+another prompt. `BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` give standing
+consent on their respective routes. Leave them unset during routine use and
+never enable them in response to the refusal. A recorded CLI version describes
+CLI provenance only. Base any store-access claim on actual operation results,
+and treat a skipped-memories notice as partial prime output. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+
 ## Permission denial or external access prompt
 
 Respect the decision. Do not switch to another tool, path, or identity to obtain

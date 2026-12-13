@@ -18,6 +18,13 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.5.8]
+
+### Changed
+
+- Advance the validated Beads CLI baseline to 1.4.0 after the disposable CLI contract check. The supported minimum remains 1.3.1.
+- Explain the operator-owned Beads 1.4.0 upgrade, including backup before upgrading, standing consent, one migrator per synced database, and why loaded prime context can omit persistent memories.
+
 ## [2.5.7]
 
 ### Fixed
@@ -518,7 +525,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.7...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.8...HEAD
+[2.5.8]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.8
 [2.5.7]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.7
 [2.5.6]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.6
 [2.5.5]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.5
