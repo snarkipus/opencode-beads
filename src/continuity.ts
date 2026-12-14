@@ -5,7 +5,7 @@ import { realpath } from "node:fs/promises";
 import { isAbsolute, parse, relative, sep } from "node:path";
 import { inputs, outputFor, type JS } from "./continuity-schemas";
 import { checkBeadsStore, createGuardRuntime } from "./guard";
-import { PrimeProcessError, runBd } from "./prime";
+import { PrimeLaunchError, PrimeProcessError, PrimeTimeoutError, runBd } from "./prime";
 
 /** Host location and session authority used to verify the invocation before spawning Beads. */
 export type ContinuityHost = Pick<Plugin.Context, "location"> & {
@@ -387,9 +387,26 @@ interface OperationDefinition {
   output: JS;
   normalize(data: Data, stdout: string, actor: string): Partial<ContinuityResult>;
 }
+/** The CLI reply could not be parsed or did not establish the requested outcome. */
+class CliReplyError extends Error {}
+
+/**
+ * Decode CLI JSON while allowing unexpected parser faults to propagate.
+ * @param stdout Raw JSON from the CLI.
+ * @throws {CliReplyError} The CLI produced malformed JSON.
+ */
+function parseCliJson(stdout: string): unknown {
+  try {
+    return JSON.parse(stdout) as unknown;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new CliReplyError(error.message, { cause: error });
+  }
+}
+
 /** Reject an unsupported reply without implying that a write did not land. */
 function fail(): never {
-  throw new Error("Unsupported CLI acknowledgement; inspect current durable state before another write");
+  throw new CliReplyError("Unsupported CLI acknowledgement; inspect current durable state before another write");
 }
 
 /**
@@ -490,10 +507,10 @@ function decodeComment(d: Data, value: unknown, actor: string): Partial<Continui
  * @param d - Validated request used to check the acknowledgement and report its scope.
  * @param stdout - CLI reply as received, before JSON parsing.
  * @param actor - Invocation actor used to check attribution in write acknowledgements.
- * @throws The original JSON parse error for malformed JSON, or an unsupported acknowledgement error for a contract mismatch.
+ * @throws {CliReplyError} The reply was malformed or failed the acknowledgement contract.
  */
 function normalize(operation: Operation, d: Data, stdout: string, actor: string): Partial<ContinuityResult> {
-  const value: unknown = JSON.parse(stdout);
+  const value = parseCliJson(stdout);
   switch (operation) {
     case "find":
       return decodeFind(d, value);
@@ -648,23 +665,25 @@ function failureDetail(error: unknown): string {
  */
 function claimConflict(error: unknown, id: unknown): boolean {
   if (!(error instanceof PrimeProcessError) || error.exitCode !== 1 || error.stdout.trim()) return false;
+  const line = error.stderr.trim().split("\n").at(-1)!;
+  let data: unknown;
   try {
-    const line = error.stderr.trim().split("\n").at(-1)!;
-    const data: unknown = JSON.parse(line);
-    return (
-      record(data) &&
-      data.schema_version === 1 &&
-      data.error === "1 of 1 issues failed to update" &&
-      Array.isArray(data.failed) &&
-      data.failed.length === 1 &&
-      record(data.failed[0]) &&
-      data.failed[0].id === id &&
-      typeof data.failed[0].error === "string" &&
-      data.failed[0].error.startsWith("updating issue: issue already claimed: already assigned to ")
-    );
-  } catch {
+    data = parseCliJson(line);
+  } catch (error) {
+    if (!(error instanceof CliReplyError)) throw error;
     return false;
   }
+  return (
+    record(data) &&
+    data.schema_version === 1 &&
+    data.error === "1 of 1 issues failed to update" &&
+    Array.isArray(data.failed) &&
+    data.failed.length === 1 &&
+    record(data.failed[0]) &&
+    data.failed[0].id === id &&
+    typeof data.failed[0].error === "string" &&
+    data.failed[0].error.startsWith("updating issue: issue already claimed: already assigned to ")
+  );
 }
 
 /**
@@ -721,7 +740,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
        *
        * @param input - Raw operation request.
        * @param context - Actual invocation identity and cancellation signal.
-       * @throws For validation, permission, guard, or cancellation failures that prevent a normal result.
+       * @throws For refusals, cancellation, failed launch, or unexpected execution or decoding faults.
        */
       async execute(input, context) {
         const data = validate(operation, input);
@@ -816,7 +835,8 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             const missing = definition.normalize(data, error.stdout, actor);
             if (missing.status !== "missing") return failure;
             return { ...base, ...missing } as ContinuityResult;
-          } catch {
+          } catch (error) {
+            if (!(error instanceof CliReplyError)) throw error;
             return failure;
           }
         }
@@ -834,20 +854,30 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           signal.throwIfAborted();
           const item = operation === "get" ? { id: args[1] } : data;
           try {
-            const normalized = definition.normalize(item, await bd(directory, args, options), actor);
-            if (operation === "get") issues[String(item.id)] = normalized.issue!;
-            else result = { ...base, ...normalized } as ContinuityResult;
+            try {
+              const normalized = definition.normalize(item, await bd(directory, args, options), actor);
+              if (operation === "get") issues[String(item.id)] = normalized.issue!;
+              else result = { ...base, ...normalized } as ContinuityResult;
+            } catch (error) {
+              if (
+                !(error instanceof PrimeProcessError) &&
+                !(error instanceof PrimeTimeoutError) &&
+                !(error instanceof CliReplyError)
+              )
+                throw error;
+              if (operation === "get") failed.push({ id: String(item.id), detail: failureDetail(error) });
+              else result = commandFailure(error);
+            }
           } catch (error) {
-            if (operation === "get") {
-              failed.push({ id: String(item.id), detail: failureDetail(error) });
-            } else {
-              result = commandFailure(error);
-            }
-            if (signal.aborted) {
-              // A started write may have landed even when cancellation prevents a normal return.
-              if (write) notify(result);
-              signal.throwIfAborted();
-            }
+            // An adapter fault can obscure a landed write. A failed native spawn proves there was no child.
+            if (write && !(error instanceof PrimeLaunchError))
+              notify({ ...base, status: "uncertain", detail: failureDetail(error) });
+            signal.throwIfAborted();
+            throw error;
+          }
+          if (signal.aborted) {
+            if (write) notify(result);
+            signal.throwIfAborted();
           }
         }
         if (operation === "get")
