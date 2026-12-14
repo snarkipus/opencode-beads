@@ -93,7 +93,12 @@ export const inputs: Record<Operation, JS> = {
   memories: obj({ search: text }, []),
   recall: obj({ key: token }),
   claim: obj({ id: token }),
+  release: obj({ id: { ...token, description: "Full issue ID" } }),
   note: obj({ id: token, text }),
+  comment: obj({
+    id: { ...token, description: "Full issue ID" },
+    text: { ...text, pattern: "\\S" },
+  }),
   update: obj({ id: token, set: { ...setSchema, minProperties: 1 } }),
   close: obj({ id: token, reason: text }),
   create: createSchema,
@@ -219,6 +224,16 @@ export function outputFor(operation: Operation, write: boolean): JS {
         anyOf: [
           branch("acknowledged", { issue }, ["reference", "issue"]),
           branch("not-claimed", {}, ["detail"]),
+          uncertainty,
+        ],
+      };
+    case "comment":
+      return {
+        anyOf: [
+          branch("acknowledged", { comment: obj({ id: token, issue_id: token, author: text, text }) }, [
+            "reference",
+            "comment",
+          ]),
           uncertainty,
         ],
       };

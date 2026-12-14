@@ -1,0 +1,65 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Typed daily-loop composition
+
+The integration SHALL require Beads 1.3.1 or later and expose the thirteen-operation beads daily-loop namespace with declared discriminated outputs and fixed supported argv in the accepted subcommand-first canonical form with --sandbox. It SHALL preserve CLI state/claim ownership, per-operation permissions, executor attribution, partial/uncertain outcomes and sole acknowledgement. It SHALL NOT expose generic argv or workflow macros, infer authority from readiness, or retry ambiguous writes.
+
+#### Scenario: Bounded discovery is incomplete
+
+- **WHEN** a bounded query, batch get or direct-edge read is incomplete or partly fails
+- **THEN** results identify query scope, per-ID failures and exact or unknown completeness
+- **AND** unknown or failed data is not reported as missing, empty or unblocked
+
+#### Scenario: Claim or create outcome is uncertain
+
+- **WHEN** a started claim or create lacks authoritative acknowledgement
+- **THEN** the result or recovery state preserves operation, target/query, actual actor and uncertainty
+- **AND** claim acknowledgement requires the actual executor as assignee in the actionable state; not-claimed requires evidenced non-claim rather than guessed CLI error text
+- **AND** an uncertain create requires search/readback before any caller-considered retry
+
+#### Scenario: Dependent writes compose
+
+- **WHEN** authorized work sequences claim, checkpoint and optional closure
+- **THEN** each operation uses its own canonical permission resources and post-approval/pre-spawn guard, location, actor and cancellation checks
+- **AND** dependent writes are ordered and stop on rejection or non-acknowledgement, with no transaction or exactly-once promise
+- **AND** closure still requires caller authority and acceptance evidence
+
+#### Scenario: Canonical execution preserves permission and sync policy
+
+- **WHEN** a typed read or write is prepared
+- **THEN** its resource exactly renders qualified subcommand-first argv with --sandbox on all operations and derived --actor on writes, inserted after operation arguments and before any -- free-text terminator
+- **AND** no automatic sync or additional permission rules compensate for changed prefixes
+
+#### Scenario: Execution is refused before spawn
+
+- **WHEN** input is invalid, actual identity is unavailable, a guard hold applies or location changes
+- **THEN** the accepted pre-spawn refusal remains thrown; permission rejection and cancellation also propagate unchanged
+- **AND** no executed:false result branch replaces the refusal; a started interrupted write retains recovery uncertainty even without a returned normal value
+
+#### Scenario: CLI contract is unsupported
+
+- **WHEN** a proposed filter, argv or output shape is not established on supported minimum/current Beads
+- **THEN** the schema does not advertise that unsupported contract and the affected core operation stops for review if no supported mapping exists
+- **AND** no implicit version bump, routing repair or invented conflict response supplies the missing contract
+
+#### Scenario: Executor adds an attributed issue comment
+
+- **WHEN** an authorized executor calls `beads.comment` with a full issue ID and text
+- **THEN** the adapter requests one native comment with the executor as both actor and author, without changing notes, status or assignment
+- **AND** it rejects blank text or an identity override before execution and acknowledges only a matching comment with a native comment ID, issue ID, author and exactly the submitted text
+
+#### Scenario: Executor releases an active claim
+
+- **WHEN** an authorized executor calls `beads.release` with a full issue ID
+- **THEN** one native `bd unclaim` uses the actual executor as both actor and required assignee, leaving status eligibility to Beads (including assigned `open` and `in_progress` issues)
+- **AND** an ownership mismatch leaves the issue unchanged; the adapter never forces, reassigns, closes or substitutes an update for native release
+- **AND** acknowledgement requires the requested issue returned open and unassigned
+
+#### Scenario: A handoff write is not acknowledged
+
+- **WHEN** a started comment or release lacks a matching acknowledgement
+- **THEN** the result or recovery state preserves `uncertain` unless non-execution is established; neither an unclaim exit code alone nor diagnostic prose proves non-execution
+- **AND** recovery for uncertain writes identifies the operation, issue and actor without replaying private text, and directs the caller to check comments or issue state respectively before considering another write
+- **AND** no automatic retry, coupled write or additional authority follows

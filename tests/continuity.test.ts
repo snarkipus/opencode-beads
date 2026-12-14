@@ -98,6 +98,10 @@ const actor = "opencode:restricted-worker:960defe988fd";
 const row = { id: "task-1", title: "Task", status: "open", priority: 2, issue_type: "task" };
 const note = { id: "task-1", text: "new\n'quoted'" };
 const notedIssue = { ...row, notes: "prior\nnew\n'quoted'" };
+const release = { id: row.id };
+const comment = { id: "task-1", text: "  'handoff'  " };
+const commentID = "008e6f05-56cb-5787-9dfb-bba8e0b225d5";
+const commentReply = { id: commentID, issue_id: comment.id, author: actor, text: comment.text };
 const unsupportedReply = "Unsupported CLI acknowledgement; inspect current durable state before another write";
 const memoryText = "first\n'quoted' $(echo never) `never` --force";
 
@@ -187,12 +191,28 @@ const cases: Array<{
     },
   },
   {
+    name: "release",
+    input: release,
+    cli: [row],
+    args: ["unclaim", "task-1", "--if-assignee", actor, "--json", "--actor", actor, "--sandbox"],
+    result: { status: "acknowledged", target: "task-1", actor, reference: "task-1", issue: row },
+  },
+  {
     name: "note",
     input: note,
     resource: "bd update task-1 --append-notes 'new\n'\\''quoted'\\''' --json --actor " + actor + " --sandbox",
     cli: [notedIssue],
     args: ["update", "task-1", "--append-notes", "new\n'quoted'", "--json", "--actor", actor, "--sandbox"],
     result: { status: "acknowledged", target: "task-1", actor, reference: "task-1", issue: notedIssue },
+  },
+  {
+    name: "comment",
+    input: comment,
+    cli: commentReply,
+    resource:
+      "bd comments add task-1 --author " + actor + " --json --actor " + actor + " --sandbox -- '  '\\''handoff'\\''  '",
+    args: ["comments", "add", "task-1", "--author", actor, "--json", "--actor", actor, "--sandbox", "--", comment.text],
+    result: { status: "acknowledged", target: "task-1", actor, reference: commentID, comment: commentReply },
   },
   {
     name: "update",
@@ -313,7 +333,7 @@ const cases: Array<{
 ];
 
 describe("continuity catalog and executor attribution", () => {
-  test("declares eleven native namespace operations and structured output branches", () => {
+  test("declares native namespace operations and structured output branches", () => {
     const f = fixture();
     expect(f.tools.map((t) => t.name)).toEqual([
       "find",
@@ -322,7 +342,9 @@ describe("continuity catalog and executor attribution", () => {
       "memories",
       "recall",
       "claim",
+      "release",
       "note",
+      "comment",
       "update",
       "close",
       "create",
@@ -382,6 +404,16 @@ describe("continuity request translation", () => {
     ["get", { ids: ["task-1", "task-1"] }, "Invalid ids"],
     ["remember", { key: "lesson", text: "hello", actor: "human" }, "actor"],
     ["remember", { key: "lesson", text: "hello", force: true }, "force"],
+    ["comment", { ...comment, author: "human" }, "author"],
+    ["comment", { ...comment, actor: "human" }, "actor"],
+    ["comment", { ...comment, text: " \n\t" }, "Invalid text"],
+    ["comment", { ...comment, id: "--all" }, "Invalid id"],
+    ["release", { ...release, actor: "human" }, "actor"],
+    ["release", { ...release, assignee: "another-worker" }, "assignee"],
+    ["release", { ...release, force: true }, "force"],
+    ["release", { ...release, status: "in_progress" }, "status"],
+    ["release", { ...release, reason: "add a comment" }, "reason"],
+    ["release", { id: "--all" }, "Invalid id"],
     ["recall", { key: "lesson", cwd: "/elsewhere" }, "cwd"],
   ] satisfies [Operation, unknown, string][])(
     "%s rejects raw input before permission (%j)",
@@ -443,8 +475,10 @@ describe("continuity spawn decisions", () => {
     const denial = new Error("permission rejected");
     f.permission.mockRejectedValue(denial);
     await expect(f.execute("note", note)).rejects.toBe(denial);
+    await expect(f.execute("comment", comment)).rejects.toBe(denial);
+    await expect(f.execute("release", release)).rejects.toBe(denial);
     await expect(f.execute("get", { ids: ["task-1"] })).rejects.toBe(denial);
-    expect(f.permission).toHaveBeenCalledTimes(2);
+    expect(f.permission).toHaveBeenCalledTimes(4);
     expect(f.spawns()).toHaveLength(0);
     expect(f.acknowledged).not.toHaveBeenCalled();
   });
@@ -601,30 +635,33 @@ describe("continuity spawn decisions", () => {
 });
 
 describe("continuity outcome evidence", () => {
-  test.each(["uncertain", "acknowledged"] as const)(
-    "a note aborted after spawn throws AbortError and reports %s evidence once",
-    async (status) => {
+  test.each([
+    ["note", "uncertain", note, notedIssue],
+    ["note", "acknowledged", note, notedIssue],
+    ["release", "uncertain", release, row],
+    ["release", "acknowledged", release, row],
+  ] as const)(
+    "%s aborted after spawn throws AbortError and reports %s evidence once",
+    async (operation, status, input, issue) => {
       const f = fixture();
       const abort = new AbortController();
       f.reply.mockImplementation(async () => {
         abort.abort();
         if (status === "uncertain") throw abort.signal.reason;
-        return JSON.stringify([notedIssue]);
+        return JSON.stringify([issue]);
       });
-      const pending = f.execute("note", note, invocation(abort.signal));
+      const pending = f.execute(operation, input, invocation(abort.signal));
       await expect(pending).rejects.toHaveProperty("name", "AbortError");
       await expect(pending).rejects.toBe(abort.signal.reason);
       const expected: ContinuityResult = {
-        operation: "note",
+        operation,
         target: "task-1",
         actor,
         status,
-        ...(status === "uncertain"
-          ? { detail: abort.signal.reason.message }
-          : { reference: "task-1", issue: notedIssue }),
+        ...(status === "uncertain" ? { detail: abort.signal.reason.message } : { reference: "task-1", issue }),
       };
       expect(f.acknowledged.mock.calls).toStrictEqual([["session-1", expected]]);
-      expectSchema(f.registered("note").output, f.acknowledged.mock.calls[0]![1]);
+      expectSchema(f.registered(operation).output, f.acknowledged.mock.calls[0]![1]);
       expect(f.spawns()).toHaveLength(1);
     },
   );
@@ -706,6 +743,80 @@ describe("continuity outcome evidence", () => {
         detail: "Unsupported CLI acknowledgement; inspect current durable state before another write",
       });
     }
+  });
+
+  test("comment acknowledges literal -- only with the matching native comment", async () => {
+    const f = fixture();
+    const input = { ...comment, text: "--" };
+    const matching = { ...commentReply, text: input.text };
+    f.output(JSON.stringify(matching));
+    expect((await f.execute("comment", input)).output).toMatchObject({
+      status: "acknowledged",
+      reference: commentID,
+      comment: matching,
+    });
+    expect(f.spawns()[0]?.[1].slice(-2)).toEqual(["--", "--"]);
+    for (const reply of [
+      { ...matching, id: "" },
+      { ...matching, id: 123 },
+      { ...matching, issue_id: "task-2" },
+      { ...matching, author: "another-worker" },
+      { ...matching, text: " -- " },
+      [matching],
+    ]) {
+      const before = f.spawns().length;
+      f.output(JSON.stringify(reply));
+      expect((await f.execute("comment", input)).output).toEqual({
+        operation: "comment",
+        target: "task-1",
+        actor,
+        status: "uncertain",
+        detail: unsupportedReply,
+      });
+      expect(f.spawns()).toHaveLength(before + 1);
+    }
+  });
+
+  test("release acknowledges only a matching, open and unassigned issue and never retries", async () => {
+    const f = fixture();
+    const unassigned = { ...row, assignee: "" };
+    f.output(JSON.stringify([unassigned]));
+    expect((await f.execute("release", release)).output).toMatchObject({ status: "acknowledged", issue: unassigned });
+    for (const reply of [
+      row,
+      [row, row],
+      [{ ...row, id: "task-2" }],
+      [{ ...row, status: "blocked" }],
+      [{ ...row, assignee: actor }],
+      [{ ...row, assignee: null }],
+    ]) {
+      const before = f.spawns().length;
+      f.output(JSON.stringify(reply));
+      expect((await f.execute("release", release)).output).toEqual({
+        operation: "release",
+        target: "task-1",
+        actor,
+        status: "uncertain",
+        detail: unsupportedReply,
+      });
+      expect(f.spawns()).toHaveLength(before + 1);
+    }
+  });
+
+  test("release keeps native exit 1 uncertain even when the diagnostic says assignee mismatch", async () => {
+    const f = fixture();
+    const diagnostic =
+      'Error unclaiming task-1: assignee mismatch: task-1 is held by "other", expected "' + actor + '"';
+    f.reply.mockRejectedValue(new PrimeProcessError(1, diagnostic, "bd unclaim"));
+    const { output } = await f.execute("release", release);
+    expect(output).toMatchObject({
+      operation: "release",
+      target: "task-1",
+      actor,
+      status: "uncertain",
+      detail: expect.stringContaining(diagnostic),
+    });
+    expect(f.spawns()).toHaveLength(1);
   });
 
   test("last-label removal acknowledges the native omitted-empty response only when all requested effects match", async () => {

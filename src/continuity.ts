@@ -22,6 +22,7 @@ export interface ContinuityResult {
   reference?: string;
   value?: string;
   data?: Record<string, unknown>;
+  comment?: { id: string; issue_id: string; author: string; text: string };
   issue?: Record<string, unknown>;
   issues?: Record<string, Record<string, unknown>>;
   failed?: Array<{ id: string; detail: string }>;
@@ -80,12 +81,15 @@ export type Operation =
   | "memories"
   | "recall"
   | "claim"
+  | "release"
   | "note"
+  | "comment"
   | "update"
   | "close"
   | "create"
   | "remember";
 type Data = Record<string, unknown>;
+const TOKEN_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/;
 
 function record(value: unknown): value is Data {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -96,12 +100,7 @@ function record(value: unknown): value is Data {
  * @param value - Untrusted issue row from the parsed CLI reply.
  */
 function isIssue(value: unknown): value is Data & { id: string } {
-  if (
-    !record(value) ||
-    typeof value.id !== "string" ||
-    value.id.length > 64_000 ||
-    !/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(value.id)
-  )
+  if (!record(value) || typeof value.id !== "string" || value.id.length > 64_000 || !TOKEN_PATTERN.test(value.id))
     return false;
   for (const key of [
     "title",
@@ -145,7 +144,7 @@ function stringField(data: Data, key: string, isToken = false): string {
     !value.trim() ||
     value.includes("\0") ||
     value.length > 64_000 ||
-    (isToken && !/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(value))
+    (isToken && !TOKEN_PATTERN.test(value))
   )
     throw new Error(`Invalid ${key}`);
   return value;
@@ -258,16 +257,19 @@ function validate(operation: Operation, input: unknown): Data {
     memories: ["search"],
     recall: ["key"],
     claim: ["id"],
+    release: ["id"],
     note: ["id", "text"],
+    comment: ["id", "text"],
     update: ["id", "set"],
     close: ["id", "reason"],
     create: ["title", "type", "priority", "description", "acceptance", "design", "parent", "discoveredFrom", "labels"],
     remember: ["key", "text"],
   };
   const d = fields(input, allowed[operation]);
-  if (["edges", "claim", "note", "update", "close"].includes(operation)) stringField(d, "id", true);
+  if (["edges", "claim", "release", "note", "comment", "update", "close"].includes(operation))
+    stringField(d, "id", true);
   if (["recall", "remember"].includes(operation)) stringField(d, "key", true);
-  if (["remember", "note"].includes(operation)) stringField(d, "text");
+  if (["remember", "note", "comment"].includes(operation)) stringField(d, "text");
   if (operation === "close") stringField(d, "reason");
   if (operation === "get") list(d, "ids");
   if (operation === "memories" && d.search !== undefined) stringField(d, "search");
@@ -322,8 +324,12 @@ function argv(operation: Operation, d: Data, actor?: string): string[][] {
       ];
     case "claim":
       return [["update", String(d.id), "--claim", ...executionFlags]];
+    case "release":
+      return [["unclaim", String(d.id), "--if-assignee", String(actor), ...executionFlags]];
     case "note":
       return [["update", String(d.id), "--append-notes", String(d.text), ...executionFlags]];
+    case "comment":
+      return [["comments", "add", String(d.id), "--author", String(actor), ...executionFlags, "--", String(d.text)]];
     case "update": {
       const set = d.set as Data;
       return [
@@ -453,6 +459,31 @@ function decodeEdges(d: Data, value: unknown): Partial<ContinuityResult> {
 }
 
 /**
+ * Acknowledge only a native comment whose target, author and literal text match the request.
+ *
+ * @param d - Validated comment request.
+ * @param value - Parsed CLI reply, still untrusted.
+ * @param actor - Actual executor required as the visible comment author.
+ */
+function decodeComment(d: Data, value: unknown, actor: string): Partial<ContinuityResult> {
+  if (
+    !record(value) ||
+    typeof value.id !== "string" ||
+    value.id.length > 64_000 ||
+    !TOKEN_PATTERN.test(value.id) ||
+    value.issue_id !== d.id ||
+    value.author !== actor ||
+    value.text !== d.text
+  )
+    return fail();
+  return {
+    status: "acknowledged",
+    reference: value.id,
+    comment: { id: value.id, issue_id: String(d.id), author: actor, text: String(d.text) },
+  };
+}
+
+/**
  * Parse the CLI reply once and check it against the operation's acknowledgement contract.
  *
  * @param operation - Operation whose reply contract applies.
@@ -468,6 +499,8 @@ function normalize(operation: Operation, d: Data, stdout: string, actor: string)
       return decodeFind(d, value);
     case "edges":
       return decodeEdges(d, value);
+    case "comment":
+      return decodeComment(d, value, actor);
     case "memories": {
       if (!record(value)) return fail();
       const memories = { ...value };
@@ -521,7 +554,7 @@ function normalize(operation: Operation, d: Data, stdout: string, actor: string)
  * @throws If the row does not establish the requested identity or effect.
  */
 function decodeIssueReply(
-  operation: Exclude<Operation, "find" | "edges" | "memories" | "recall" | "remember">,
+  operation: Exclude<Operation, "find" | "edges" | "memories" | "recall" | "remember" | "comment">,
   d: Data,
   value: unknown,
   actor: string,
@@ -538,6 +571,9 @@ function decodeIssueReply(
       return { issue: row };
     case "claim":
       if (row.assignee !== actor || row.status !== "in_progress") return fail();
+      break;
+    case "release":
+      if (row.status !== "open" || row.assignee) return fail();
       break;
     case "note":
       if (typeof row.notes !== "string" || !row.notes.endsWith(String(d.text))) return fail();
@@ -573,7 +609,7 @@ function decodeIssueReply(
   return { status: "acknowledged", reference: row.id, issue: row };
 }
 const OPERATIONS: OperationDefinition[] = (Object.keys(inputs) as Operation[]).map((name) => {
-  const write = ["claim", "note", "update", "close", "create", "remember"].includes(name);
+  const write = ["claim", "release", "note", "comment", "update", "close", "create", "remember"].includes(name);
   return {
     name,
     write,

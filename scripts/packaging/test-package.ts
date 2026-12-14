@@ -390,7 +390,9 @@ try {
       "memories",
       "recall",
       "claim",
+      "release",
       "note",
+      "comment",
       "update",
       "close",
       "create",
@@ -408,7 +410,7 @@ try {
           tool.options?.codemode === true && tool.options.namespace === "beads" && tool.options.permission === "shell",
       )
     ) {
-      throw new Error("Public packed setup did not register the eleven qualified code-mode operations");
+      throw new Error("Public packed setup did not register the expected code-mode operations");
     }
     const richSkill = skills.get("oc-beads");
     if (richSkill?.path !== installedSkillPath || richSkill.content !== installedSkill.content)

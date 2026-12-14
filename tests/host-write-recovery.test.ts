@@ -98,7 +98,7 @@ test("retains unresolved write identities across partial reads, interruption and
     if (args[0] === "version") return "1.3.1";
     if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
     if (args[0] === "hooks") return '{"hooks":[]}';
-    if (args[0] === "update" && args[3] === "started note") {
+    if (args[0] === "comments" && args.at(-1) === "private interrupted comment") {
       writeStarted.resolve();
       return finishWrite.promise;
     }
@@ -138,12 +138,18 @@ test("retains unresolved write identities across partial reads, interruption and
   try {
     await f.request("s1", "build");
     const interrupted = t.tools
-      .find((tool) => tool.name === "note")!
-      .execute({ id: "task-first", text: "started note" }, writer);
+      .find((tool) => tool.name === "comment")!
+      .execute({ id: "task-first", text: "private interrupted comment" }, writer);
     await writeStarted.promise;
     stopped.abort(new Error("fixture write interrupted"));
     finishWrite.reject(stopped.signal.reason);
     await expect(interrupted).rejects.toThrow("fixture write interrupted");
+    const release = t.tools.find((tool) => tool.name === "release")!;
+    expect((await release.execute({ id: "task-release" }, otherWriter)).output).toMatchObject({
+      status: "uncertain",
+      target: "task-release",
+      actor: executorActor(otherWriter),
+    });
     const remembered = await t.tools
       .find((tool) => tool.name === "remember")!
       .execute({ key: "lesson-uncommitted", text: "finding" }, otherWriter);
@@ -174,7 +180,7 @@ test("retains unresolved write identities across partial reads, interruption and
       return summary.system.map((part) => part.text).join("\n");
     };
     const excluded =
-      /fixture (issue title|issue description|stderr|stdout|write interrupted|commit failed|search text|read title)|started note|x{128}/;
+      /fixture (issue title|issue description|stderr|stdout|write interrupted|commit failed|search text|read title)|private interrupted comment|x{128}/;
     const longID = "x".repeat(129);
     const cliDetail = expect.stringContaining("fixture stderr: fixture stdout");
     for (const [operation, input, outcome, reminder] of [
@@ -214,7 +220,7 @@ test("retains unresolved write identities across partial reads, interruption and
         expect(replay).toContain("Inspect current task state");
       }
     }
-    // Even a later acknowledged write to the same target does not resolve the earlier append.
+    // A later acknowledged note does not resolve an interrupted comment on the same issue.
     expect(
       (await t.tools.find((tool) => tool.name === "note")!.execute({ id: "task-first", text: "later note" }, read))
         .output.status,
@@ -226,7 +232,8 @@ test("retains unresolved write identities across partial reads, interruption and
     expect(bd).toHaveBeenCalledTimes(beforeCompaction);
     const gap = JSON.parse(summary.system[1]!.text.replace(/^<beads-references>|<\/beads-references>$/g, "")).gap;
     const expected = [
-      `note task-first actor=${executorActor(writer)}: uncertain`,
+      `comment task-first actor=${executorActor(writer)}: uncertain. Check the issue's comments`,
+      `release task-release actor=${executorActor(otherWriter)}: uncertain. Check the issue's current status and assignee`,
       `remember lesson-uncommitted actor=${executorActor(otherWriter)}: landed-uncommitted`,
       `create actor=${executorActor(otherWriter)}: uncertain`,
     ];
@@ -241,7 +248,9 @@ test("retains unresolved write identities across partial reads, interruption and
     expect(gap).toContain("before another write");
     expect(gap).toContain("Search for the issue");
     expect(gap).toContain("no final checkpoint is guaranteed");
-    expect(bd.mock.calls.filter(([, args]) => args[0] === "update")).toHaveLength(2);
+    expect(bd.mock.calls.filter(([, args]) => args[0] === "comments")).toHaveLength(1);
+    expect(bd.mock.calls.filter(([, args]) => args[0] === "unclaim")).toHaveLength(1);
+    expect(bd.mock.calls.filter(([, args]) => args[0] === "update")).toHaveLength(1);
     expect(bd.mock.calls.filter(([, args]) => args[0] === "remember")).toHaveLength(1);
     expect((await f.request("other-session", "build")).join("\n")).not.toContain("task-first");
     const request = async () => (await f.request("s1", "build")).join("\n");
@@ -295,12 +304,14 @@ test("acknowledged task writes retain task references without a redundant cue; u
     runtime: { guard: async () => ({ kind: "ready" }), prime },
     continuity: {
       realpath: async (p) => p,
-      bd: async (_cwd, args) =>
-        args[0] === "version"
-          ? "1.3.1"
-          : args[0] === "context"
-            ? '{"beads_dir":"/project/.beads"}'
-            : '[{"id":"task-1","notes":"evidence"}]',
+      bd: async (_cwd, args) => {
+        if (args[0] === "version") return "1.3.1";
+        if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
+        if (args[0] === "comments")
+          return JSON.stringify({ id: "comment-fixture-id", issue_id: args[2], author: args[4], text: args.at(-1) });
+        if (args[0] === "unclaim") return '[{"id":"task-3","status":"open"}]';
+        return '[{"id":"task-1","notes":"evidence"}]';
+      },
     },
   });
   await f.request("s1", "build");
@@ -314,14 +325,22 @@ test("acknowledged task writes retain task references without a redundant cue; u
   });
   expect(await f.request("s1", "build")).toHaveLength(1);
   expect(prime).toHaveBeenCalledTimes(1);
-  await t.tools
-    .find((tool) => tool.name === "note")!
-    .execute({ id: "task-1", text: "evidence" }, invocation("s1", "build"));
+  const context = invocation("s1", "build");
+  await t.tools.find((tool) => tool.name === "note")!.execute({ id: "task-1", text: "evidence" }, context);
   expect(await f.request("s1", "build")).toHaveLength(1);
   expect(prime).toHaveBeenCalledTimes(2);
+  await t.tools.find((tool) => tool.name === "comment")!.execute({ id: "task-2", text: "discussion" }, context);
+  expect(await f.request("s1", "build")).toHaveLength(1);
+  expect(prime).toHaveBeenCalledTimes(3);
+  await t.tools.find((tool) => tool.name === "release")!.execute({ id: "task-3" }, context);
+  expect(await f.request("s1", "build")).toHaveLength(1);
+  expect(prime).toHaveBeenCalledTimes(4);
   const event: ContextEvent = { sessionID: "s1", agent: "build", system: [] };
   await f.hooks.get("compaction")!(event);
   expect(event.system[1]?.text).toContain("task:task-1");
+  expect(event.system[1]?.text).toContain("task:task-2");
+  expect(event.system[1]?.text).toContain("task:task-3");
+  expect(event.system[1]?.text).not.toContain("comment-fixture-id");
   expect(event.system[1]?.text).not.toContain("memory:task-1");
   await cleanup();
 });

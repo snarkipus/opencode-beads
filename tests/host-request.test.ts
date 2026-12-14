@@ -72,17 +72,20 @@ test("renders actual filtered request capability and actor, preserving guard hol
     runtime: { guard: async () => guard, prime },
   });
   expect(t.namespaces).toEqual([{ name: "beads", description: expect.any(String) }]);
-  expect(t.tools).toHaveLength(11);
+  expect(t.tools).toHaveLength(13);
   expect(t.tools.every((tool) => tool.options?.namespace === "beads" && tool.options.codemode === true)).toBeTrue();
   const typed = (await f.request("actual", "build", { execute: {}, shell: {} }))[0]!;
   expect(typed).toContain(executorActor({ sessionID: "actual", agent: "build" }));
   expect(typed).toContain("Beads namespace is registered and execute is visible");
-  const direct = (await f.request("actual", "restricted", { beads_get: {}, beads_note: {} }))[0]!;
+  const direct = (await f.request("actual", "restricted", { beads_comment: {} }))[0]!;
   expect(direct).toContain(executorActor({ sessionID: "actual", agent: "restricted" }));
   expect(direct).toContain("Native Beads leaf tools are directly visible");
   expect(direct).toContain("Use only the listed direct leaves");
   expect(direct).toContain("Each operation still checks its own permission");
   expect(direct).not.toContain("direct shell tool");
+  expect((await f.request("actual", "restricted", { beads_release: {} }))[0]).toContain(
+    "Native Beads leaf tools are directly visible",
+  );
   const shell = (await f.request("actual", "review", { shell: {} }))[0]!;
   expect(shell).toContain(executorActor({ sessionID: "actual", agent: "review" }));
   expect(shell).not.toContain(executorActor({ sessionID: "actual", agent: "build" }));
