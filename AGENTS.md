@@ -32,7 +32,7 @@ Start with the [documentation index](docs/README.md) for the specs, references, 
 - `src/host.ts` - Host admission plus wiring for hooks, session events, and agent/command/skill/tool registration
 - `src/host-diagnostics.ts` - Invocation-time report capture: native probes, registry comparison, and snapshot assembly; session and registration state stay in `host.ts`
 - `src/context.ts` - Per-session `bd prime` context cache, actor and capability guidance
-- `src/continuity.ts` - The eleven permissioned typed operations in the `beads` namespace
+- `src/continuity.ts` - Permissioned typed operations in the `beads` namespace
 - `src/workflows.ts` - The 30 `oc-beads:*` commands and durable workflow snapshots
 - `src/instructions.ts` - Request-only reduction of duplicated bd-managed `AGENTS.md` blocks
 - `src/guard.ts` - Beads CLI version and config-only workspace compatibility checks
