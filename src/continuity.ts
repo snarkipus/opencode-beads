@@ -388,7 +388,16 @@ interface OperationDefinition {
   normalize(data: Data, stdout: string, actor: string): Partial<ContinuityResult>;
 }
 /** The CLI reply could not be parsed or did not establish the requested outcome. */
-class CliReplyError extends Error {}
+class CliReplyError extends Error {
+  /**
+   * @param message Reply diagnostic exposed in the typed outcome.
+   * @param options Original parser exception, when applicable.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "CliReplyError";
+  }
+}
 
 /**
  * Decode CLI JSON while allowing unexpected parser faults to propagate.
@@ -658,6 +667,14 @@ function failureDetail(error: unknown): string {
 }
 
 /**
+ * Identify execution and reply failures that have typed outcomes.
+ * @param error Rejection from the runner or reply decoder.
+ */
+function isExpectedCliFailure(error: unknown): error is PrimeProcessError | PrimeTimeoutError | CliReplyError {
+  return error instanceof PrimeProcessError || error instanceof PrimeTimeoutError || error instanceof CliReplyError;
+}
+
+/**
  * Recognize only the observed single-target JSON conflict; other write failures remain uncertain.
  *
  * @param error - CLI failure that may carry the conflict diagnostic.
@@ -669,8 +686,8 @@ function claimConflict(error: unknown, id: unknown): boolean {
   let data: unknown;
   try {
     data = parseCliJson(line);
-  } catch (error) {
-    if (!(error instanceof CliReplyError)) throw error;
+  } catch (parseError) {
+    if (!(parseError instanceof CliReplyError)) throw parseError;
     return false;
   }
   return (
@@ -822,11 +839,12 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         /**
          * Preserve the original failure unless a recall exit of 1 proves the requested key is missing.
          *
-         * @param error - Original invocation or decoder error, used for the fallback diagnostic.
+         * @param error - Expected invocation or reply failure used for the fallback diagnostic.
          */
-        function commandFailure(error: unknown): ContinuityResult {
-          const failure: ContinuityResult = {
-            ...base,
+        function commandFailure(
+          error: PrimeProcessError | PrimeTimeoutError | CliReplyError,
+        ): Partial<ContinuityResult> {
+          const failure = {
             status: failureStatus(operation, write, error, data.id),
             detail: failureDetail(error),
           };
@@ -834,10 +852,27 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           try {
             const missing = definition.normalize(data, error.stdout, actor);
             if (missing.status !== "missing") return failure;
-            return { ...base, ...missing } as ContinuityResult;
-          } catch (error) {
-            if (!(error instanceof CliReplyError)) throw error;
+            return missing;
+          } catch (decodeError) {
+            if (!(decodeError instanceof CliReplyError)) throw decodeError;
             return failure;
+          }
+        }
+
+        /**
+         * Run one command and interpret its reply, including evidenced CLI failures.
+         * @param args Approved arguments for this child.
+         * @param item Validated request, with one issue ID for a batch read.
+         * @returns The interpreted reply or a diagnostic for a failed batch item.
+         * @throws Unexpected faults from the runner, decoder, or failure classifier.
+         */
+        async function runCommand(args: readonly string[], item: Data) {
+          try {
+            return { reply: definition.normalize(item, await bd(directory, args, options), actor) };
+          } catch (error) {
+            if (!isExpectedCliFailure(error)) throw error;
+            if (operation === "get") return { readFailure: failureDetail(error) };
+            return { reply: commandFailure(error) };
           }
         }
 
@@ -854,20 +889,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           signal.throwIfAborted();
           const item = operation === "get" ? { id: args[1] } : data;
           try {
-            try {
-              const normalized = definition.normalize(item, await bd(directory, args, options), actor);
-              if (operation === "get") issues[String(item.id)] = normalized.issue!;
-              else result = { ...base, ...normalized } as ContinuityResult;
-            } catch (error) {
-              if (
-                !(error instanceof PrimeProcessError) &&
-                !(error instanceof PrimeTimeoutError) &&
-                !(error instanceof CliReplyError)
-              )
-                throw error;
-              if (operation === "get") failed.push({ id: String(item.id), detail: failureDetail(error) });
-              else result = commandFailure(error);
-            }
+            const outcome = await runCommand(args, item);
+            if (outcome.readFailure !== undefined) failed.push({ id: String(item.id), detail: outcome.readFailure });
+            else if (operation === "get") issues[String(item.id)] = outcome.reply.issue!;
+            else result = { ...base, ...outcome.reply } as ContinuityResult;
           } catch (error) {
             // An adapter fault can obscure a landed write. A failed native spawn proves there was no child.
             if (write && !(error instanceof PrimeLaunchError))
