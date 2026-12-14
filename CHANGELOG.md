@@ -18,6 +18,12 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.6.1]
+
+### Fixed
+
+- Beads tools now reject when `bd` cannot start or the plugin encounters an unexpected runner or decoder error. If a write may have run, the plugin preserves the reminder to check its outcome before retrying. Expected CLI failures still return structured results.
+
 ## [2.6.0]
 
 ### Added
@@ -532,7 +538,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.6.0...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.6.1...HEAD
+[2.6.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.1
 [2.6.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.0
 [2.5.8]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.8
 [2.5.7]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.7
