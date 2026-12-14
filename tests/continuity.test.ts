@@ -1,5 +1,5 @@
 import Ajv from "ajv";
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, mock, spyOn, test } from "bun:test";
 import type { ToolContext } from "@opencode/plugin/promise/tool";
 import {
   createContinuityTools,
@@ -9,7 +9,13 @@ import {
   type ContinuityResult,
   type Operation,
 } from "../src/continuity";
-import { PrimeProcessError, PrimeTimeoutError, type PrimeExecutionOptions } from "../src/prime";
+import {
+  PrimeLaunchError,
+  PrimeProcessError,
+  PrimeTimeoutError,
+  runBd,
+  type PrimeExecutionOptions,
+} from "../src/prime";
 
 const invocation = (signal = new AbortController().signal) =>
   ({
@@ -666,6 +672,38 @@ describe("continuity outcome evidence", () => {
     },
   );
 
+  test("a note whose native launch fails rejects without recovery", async () => {
+    const f = fixture();
+    f.reply.mockImplementation((args) => runBd(process.execPath, args));
+    const execution = f.execute("note", note);
+    await expect(execution).rejects.toBeInstanceOf(PrimeLaunchError);
+    await expect(execution).rejects.toHaveProperty("cause.code", expect.any(String));
+    expect(f.acknowledged).not.toHaveBeenCalled();
+    expect(f.spawns()).toHaveLength(1);
+  });
+
+  test.each(["runner", "decoder"])("an unexpected %s fault rejects a note and retains recovery", async (source) => {
+    const f = fixture();
+    const fault = new TypeError("fixture fault");
+    const reply = JSON.stringify([notedIssue]);
+    const parse = JSON.parse;
+    const decoder = spyOn(JSON, "parse").mockImplementation((text, reviver) => {
+      if (source === "decoder" && text === reply) throw fault;
+      return parse(text, reviver);
+    });
+    try {
+      if (source === "runner") f.reply.mockRejectedValue(fault);
+      else f.output(reply);
+      await expect(f.execute("note", note)).rejects.toBe(fault);
+      expect(f.acknowledged.mock.calls).toStrictEqual([
+        ["session-1", { operation: "note", target: "task-1", actor, status: "uncertain", detail: fault.message }],
+      ]);
+      expect(f.spawns()).toHaveLength(1);
+    } finally {
+      decoder.mockRestore();
+    }
+  });
+
   test("a timed-out note returns uncertainty and reports it once", async () => {
     const f = fixture();
     const timeout = new PrimeTimeoutError(1);
@@ -860,11 +898,13 @@ describe("continuity outcome evidence", () => {
 
   test("batch get preserves its serialized result and exact show sequence", async () => {
     const f = fixture();
+    const fault = new TypeError("fixture fault");
     const first = { ...row, id: "10", extra: { source: "cli" } };
     const second = { ...row, id: "2", extra: ["raw"] };
     f.reply.mockImplementation(async (args) => {
       if (args[1] === "missing") throw new PrimeProcessError(1, " not found ", "bd show", " diagnostic ");
       if (args[1] === "invalid") return JSON.stringify([row]);
+      if (args[1] === "fault") throw fault;
       return JSON.stringify([args[1] === "10" ? first : second]);
     });
     const failed = [
@@ -898,6 +938,28 @@ describe("continuity outcome evidence", () => {
       status: "failed",
       target: ["missing"],
     });
+    await expect(f.execute("get", { ids: ["10", "fault", "2"] })).rejects.toBe(fault);
+    expect(
+      f
+        .spawns()
+        .slice(-2)
+        .map(([, args]) => args[1]),
+    ).toEqual(["10", "fault"]);
+    const beforeIndependentCall = f.spawns().length;
+    expect((await f.execute("get", { ids: ["2"] })).output).toStrictEqual({
+      operation: "get",
+      target: ["2"],
+      status: "acknowledged",
+      issues: { "2": second },
+      failed: [],
+      complete: true,
+    });
+    expect(
+      f
+        .spawns()
+        .slice(beforeIndependentCall)
+        .map(([, args]) => args),
+    ).toEqual([["show", "2", "--json", "--sandbox"]]);
   });
 
   test("find and edges distinguish bounded, unknown and failed data", async () => {
@@ -958,30 +1020,43 @@ describe("continuity outcome evidence", () => {
       target: { title: "new task" },
       actor,
     });
-    f.reply.mockImplementation(async () => {
-      throw new PrimeProcessError(
-        1,
-        "Error updating task-1: issue already claimed\n" +
-          JSON.stringify({
-            error: "1 of 1 issues failed to update",
-            failed: [
-              {
-                id: "task-1",
-                error:
-                  'updating issue: issue already claimed: already assigned to "fixture-owner" — coordinate with the holder',
-              },
-            ],
-            schema_version: 1,
-          }),
-        "bd update",
-      );
+    const conflict = JSON.stringify({
+      error: "1 of 1 issues failed to update",
+      failed: [
+        {
+          id: "task-1",
+          error:
+            'updating issue: issue already claimed: already assigned to "fixture-owner" — coordinate with the holder',
+        },
+      ],
+      schema_version: 1,
     });
+    f.reply.mockRejectedValue(
+      new PrimeProcessError(1, `Error updating task-1: issue already claimed\n${conflict}`, "bd update"),
+    );
     expect((await f.execute("claim", { id: "task-1" })).output).toMatchObject({
       status: "not-claimed",
       target: "task-1",
       actor,
     });
     expect(f.spawns()).toHaveLength(3);
+
+    const fault = new TypeError("fixture fault while classifying the CLI error");
+    const parse = JSON.parse;
+    const decoder = spyOn(JSON, "parse").mockImplementation((text, reviver) => {
+      if (text === conflict) throw fault;
+      return parse(text, reviver);
+    });
+    try {
+      f.acknowledged.mockClear();
+      await expect(f.execute("claim", { id: "task-1" })).rejects.toBe(fault);
+      expect(f.acknowledged.mock.calls).toStrictEqual([
+        ["session-1", { operation: "claim", target: "task-1", actor, status: "uncertain", detail: fault.message }],
+      ]);
+      expect(f.spawns()).toHaveLength(4);
+    } finally {
+      decoder.mockRestore();
+    }
   });
 
   test("distinguishes landed but uncommitted memory", async () => {

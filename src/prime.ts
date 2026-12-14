@@ -17,6 +17,15 @@ export class PrimeTimeoutError extends Error {
   }
 }
 
+/** The native spawn call threw before returning a child. */
+export class PrimeLaunchError extends Error {
+  /** @param cause The original error from the native spawn call. */
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = "PrimeLaunchError";
+  }
+}
+
 /** The process exited unsuccessfully and both output streams were read. */
 export class PrimeProcessError extends Error {
   /**
@@ -84,14 +93,21 @@ export interface PrimeExecutionOptions {
  * @returns The child streams, exit promise, and signal operations.
  */
 function spawnBd(directory: string, args: readonly string[], env?: NodeJS.ProcessEnv): PrimeProcess {
-  const child = Bun.spawn(["bd", ...args], {
-    cwd: directory,
-    env: { ...process.env, ...env, BD_JSON_ENVELOPE: "0" },
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    detached: true,
-  });
+  const command = ["bd", ...args];
+  const environment = { ...process.env, ...env, BD_JSON_ENVELOPE: "0" };
+  let child;
+  try {
+    child = Bun.spawn(command, {
+      cwd: directory,
+      env: environment,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      detached: true,
+    });
+  } catch (cause) {
+    throw new PrimeLaunchError(cause);
+  }
   let processGroupID: number | undefined;
   if (process.platform !== "win32") {
     try {
@@ -258,7 +274,8 @@ async function runBdAttempt(
  * @returns Captured stdout on success.
  * @throws {PrimeProcessError} The child exited unsuccessfully.
  * @throws {PrimeTimeoutError} The execution deadline won the race.
- * @throws The pre-abort reason, the reason from an abort that won the race, or a spawn or I/O failure.
+ * @throws {PrimeLaunchError} The native spawn call failed before returning a child.
+ * @throws The pre-abort reason, the reason from an abort that won the race, or an unexpected execution failure.
  */
 export async function runBd(
   directory: string,
