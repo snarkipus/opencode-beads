@@ -7,7 +7,7 @@ An issue note is not an authored discussion entry. Returning a claim currently r
 ## What Changes
 
 - `beads.comment({ id, text })` adds one native comment as the invoking executor. `note` still appends notes.
-- `beads.release({ id })` returns only the executor’s own in-progress issue to open and unassigned. A stale holder or status must not be overwritten.
+- `beads.release({ id })` uses native `bd unclaim` guarded by the invoking executor. Beads determines eligibility, including assigned open and in-progress issues, and clears the start time and lease on release.
 - Each call is separately authorized. A comment does not trigger release or vice versa.
 
 ## Capabilities

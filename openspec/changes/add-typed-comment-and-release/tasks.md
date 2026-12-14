@@ -7,8 +7,8 @@
 
 ## 2. Guarded release (opencode-beads-u2gu)
 
-- [ ] 2.1 Verify native conditional write semantics and compare release effects with unclaim, including eligibility to claim again. Check success and each stale guard separately, including exit 13 and the matching structured guard mismatch on disposable issues. Stop if both guards cannot hold in one mutation.
-- [ ] 2.2 Extend existing cases first, then add the release schema, guarded invocation and matching acknowledgement. Distinguish evidenced refusal from uncertain outcomes without retry.
+- [ ] 2.1 Verify native unclaim on disposable issues: assigned open and in-progress success, stale holder and blocked refusal, cleared start time and lease, and ability to claim again. Reuse existing receipts.
+- [ ] 2.2 Extend existing cases first, then add release using native unclaim with executor-bound assignee guard and matching acknowledgement. Treat ambiguous failures as uncertain without retry or parsing prose.
 
 ## 3. Shared acceptance (both features, one pass)
 

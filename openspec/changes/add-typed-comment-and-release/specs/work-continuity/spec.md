@@ -53,13 +53,13 @@ The integration SHALL require Beads 1.3.1 or later and expose the thirteen-opera
 #### Scenario: Executor releases an active claim
 
 - **WHEN** an authorized executor calls `beads.release` with a full issue ID
-- **THEN** one native conditional mutation requires both that executor as current assignee and `in_progress` status at write time
-- **AND** either mismatch leaves the issue unchanged; the adapter never forces, reassigns or closes it
+- **THEN** one native `bd unclaim` uses the actual executor as both actor and required assignee, leaving status eligibility to Beads (including assigned `open` and `in_progress` issues)
+- **AND** an ownership mismatch leaves the issue unchanged; the adapter never forces, reassigns, closes or substitutes an update for native release
 - **AND** acknowledgement requires the requested issue returned open and unassigned
 
 #### Scenario: A handoff write is not acknowledged
 
 - **WHEN** a started comment or release lacks a matching acknowledgement
-- **THEN** release returns `not-released` only for a proven native guard mismatch on the requested issue; otherwise the result or recovery state preserves `uncertain` unless non-execution is established
+- **THEN** the result or recovery state preserves `uncertain` unless non-execution is established; neither an unclaim exit code alone nor diagnostic prose proves non-execution
 - **AND** recovery for uncertain writes identifies the operation, issue and actor without replaying private text, and directs the caller to check comments or issue state respectively before considering another write
 - **AND** no automatic retry, coupled write or additional authority follows
