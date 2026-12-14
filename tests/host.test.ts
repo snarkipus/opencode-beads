@@ -25,7 +25,7 @@ test("does not register typed operations when native permission or session inter
   }
 });
 
-test("registers the eleven code-mode operations without injected dependencies and disposes owned tools", async () => {
+test("registers the code-mode operations without injected dependencies and disposes owned tools", async () => {
   const f = createHost();
   const dispose = mock(async () => {});
   const { tools, namespaces } = toolFixture(f, dispose);
@@ -34,7 +34,21 @@ test("registers the eleven code-mode operations without injected dependencies an
   const cleanup = await pluginModule.default.setup(f.ctx as Parameters<typeof pluginModule.default.setup>[0]);
   expect(namespaces).toEqual([expect.objectContaining({ name: "beads" })]);
   expect(tools.map((tool) => tool.name).sort()).toEqual(
-    ["find", "get", "edges", "memories", "recall", "claim", "note", "update", "close", "create", "remember"].sort(),
+    [
+      "find",
+      "get",
+      "edges",
+      "memories",
+      "recall",
+      "claim",
+      "release",
+      "note",
+      "comment",
+      "update",
+      "close",
+      "create",
+      "remember",
+    ].sort(),
   );
   expect(tools.every((tool) => tool.options?.codemode === true && tool.options.namespace === "beads")).toBeTrue();
   await cleanup!();

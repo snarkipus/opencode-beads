@@ -49,7 +49,7 @@ current-state inspection before considering another write.
 ## Ordered writes and honest outcomes
 
 Await dependent writes in order; inspect each result before the next call. Do not
-parallelize claim, note, update, close or dependent creates. Each invocation has
+parallelize dependent claims, releases, notes, comments, updates, closes or creates. Each invocation has
 its own canonical permission resources and `save: []`: an "always" response may
 apply to that call only, so ask may prompt again. Saved shell grants remain
 subject to denies. Orchestrator authority does not bypass host permission prompts.
@@ -63,7 +63,22 @@ interrupted a pending typed permission wait. The stale approval reply returned
 HTTP 204 without a saved grant, tool resumption or write. Cancellation of a
 running `bd` process remains unmeasured in that probe. [Native Stop qualification](https://github.com/snarkipus/opencode-beads/blob/cf208404ad47ff4b30a9b44406e7cce4a7534eb6/docs/compatibility-evidence.md#opencode-245-native-qualification).
 
-Use note for append checkpoints. Selected-field update excludes ownership changes
+Use note for append checkpoints. Use comment for an authorized discussion entry
+with a full issue ID and nonblank text. A matching acknowledgement provides the
+native comment ID as `reference` and the issue ID as `target`. The executor is
+also the visible discussion author. For an uncertain comment, use separately
+authorized comment readback, such as `bd comments <id> --json --sandbox`, before
+considering another write. Issue notes and a typed get cannot confirm a comment.
+
+Use release with a full issue ID when authorized to give up your own assignment.
+Native Beads checks the current assignee and determines status eligibility,
+including assigned open and in-progress issues. Acknowledgement requires the
+same issue returned open and unassigned. Native release clears claim start time
+and lease. For an uncertain release, read the current issue status and assignee
+using a separately authorized get before considering another write. An exit 1
+or an assignee-mismatch diagnostic still leaves the typed result uncertain.
+
+Selected-field update excludes ownership changes
 and closure. Close needs caller-authorized acceptance evidence; it is never an
 automatic workflow step. Create generates an ID and does not automatically assign
 an executor. An uncertain create retains its identifying query/title: search and

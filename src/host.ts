@@ -67,7 +67,9 @@ const DIRECT_BEADS_TOOLS = new Set([
   "beads_memories",
   "beads_recall",
   "beads_claim",
+  "beads_release",
   "beads_note",
+  "beads_comment",
   "beads_update",
   "beads_close",
   "beads_create",
@@ -591,13 +593,16 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
    */
   function recordContinuityOutcome(sessionID: string, result: ContinuityResult): void {
     if (abort.signal.aborted) return;
-    const write = ["claim", "note", "update", "close", "create", "remember"].includes(result.operation);
+    const write = ["claim", "release", "note", "comment", "update", "close", "create", "remember"].includes(
+      result.operation,
+    );
     // Full prime can depend on issue state. 7.1 does not establish safe narrowing.
     if (write && result.status !== "not-claimed") controller.invalidateAll();
     const values = references.get(sessionID) ?? new Set<string>();
     const recordKind = ["remember", "recall", "memories"].includes(result.operation) ? "memory" : "task";
     if (["acknowledged", "found", "landed-uncommitted"].includes(result.status)) {
-      const ids: unknown[] = result.reference ? [result.reference] : [];
+      const reference = result.operation === "comment" ? result.target : result.reference;
+      const ids: unknown[] = reference ? [reference] : [];
       if (result.operation === "get") ids.push(...Object.keys(result.issues ?? {}));
       if (result.operation === "find") ids.push(...(result.records ?? []).map((row) => row.id));
       for (const id of ids.filter(isRecoveryID)) values.add(`${recordKind}:${id}`);
@@ -612,8 +617,11 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     const status = result.complete === false ? `${result.status} (incomplete)` : result.status;
     if (write) {
       const detail = `${[result.operation, ...identifiers, ...(result.actor ? [`actor=${result.actor}`] : [])].join(" ")}: ${status}`;
-      const readback =
-        result.operation === "create" ? "Search for the issue and read it back" : "Inspect durable state";
+      let readback = "Inspect durable state";
+      if (result.operation === "create") readback = "Search for the issue and read it back";
+      if (result.operation === "comment") readback = "Check the issue's comments with separately authorized access";
+      if (result.operation === "release")
+        readback = "Check the issue's current status and assignee with separately authorized access";
       recordGap(sessionID, `${detail}. ${readback} before another write; do not blindly retry.`);
     } else {
       // Keep status and completeness visible when diagnostics clips a long list of IDs.

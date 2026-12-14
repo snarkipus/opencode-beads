@@ -71,8 +71,10 @@ and continue only if the remaining task can be done safely and accurately.
 
 An empty successful query differs from an error. Report the actual result, not
 the exit code alone. After a timeout or interrupted write, inspect the issue or
-memory before retrying; the write may have landed. Do not blindly repeat a
-create, claim, remember, or close operation.
+memory before retrying; the write may have landed. For an uncertain comment,
+check the issue's comment list with separately authorized access. For an
+uncertain release, check the issue's current status and assignee with separately
+authorized access. Do not blindly repeat a write.
 
 ## Lost claim or blocked task
 
