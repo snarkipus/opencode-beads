@@ -18,6 +18,8 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.6.0]
+
 ### Added
 
 - `beads.comment` posts an issue comment as the invoking executor without changing the issue’s notes.
@@ -530,7 +532,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.5.8...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.0
 [2.5.8]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.8
 [2.5.7]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.7
 [2.5.6]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.6
