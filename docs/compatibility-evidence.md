@@ -8,6 +8,8 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+Plugin 2.6.0 adds attributed comments and guarded claim release. The [feature implementation](https://github.com/snarkipus/opencode-beads/pull/79) was tested in native OpenCode 2.5.1 Code Mode with Beads 1.3.4, a disposable store and a loopback model stub. The smoke test covered discovery, permissions and independent readback for both operations. Separate disposable CLI checks covered Beads 1.3.1, 1.3.4 and 1.4.0. These checks did not exercise a live provider or migrate existing stores. The release carries forward earlier host evidence for unchanged behavior.
+
 Version 2.5.8 carries forward the native OpenCode receipts below, including the
 exact OpenCode 2.5.1 run on the frozen 2.5.6 artifact. Each receipt applies to its
 recorded artifact and configuration. Local package and regression checks cover
