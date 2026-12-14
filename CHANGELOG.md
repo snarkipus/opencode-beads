@@ -18,6 +18,11 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+### Added
+
+- `beads.comment` posts an issue comment as the invoking executor without changing the issue’s notes.
+- `beads.release` uses native `bd unclaim` to give up the invoking executor’s own assignment. Each operation requires separate permission.
+
 ## [2.5.8]
 
 ### Changed

@@ -81,7 +81,7 @@ Version 2.2.0 requires OpenCode `>=2.3.0 <2.4` and drops OpenCode 2.2 admission.
 With this plugin, responsibilities stay cleanly split on OpenCode V2's native surfaces:
 
 - **`bd init` owns project setup:** it initializes the workspace, creates the canonical shared `.agents/skills/beads` skill, and writes the minimal `AGENTS.md` pointer.
-- **The plugin owns native OpenCode integration:** it attaches guarded `bd prime --full` context on eligible requests (refreshed after compaction and idle resume), registers the thirteen permissioned `beads` code-mode operations, provides the 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics` and the packaged `oc-beads` skill, and supplies the current scope-bounded `beads-task-agent`.
+- **The plugin owns native OpenCode integration:** it attaches guarded `bd prime --full` context on eligible requests (refreshed after compaction and idle resume), registers permissioned `beads` code-mode operations, provides the 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics` and the packaged `oc-beads` skill, and supplies the current scope-bounded `beads-task-agent`.
 - **OpenCode configuration owns install lifecycle:** install globally (`~/.config/opencode/opencode.json`) or per project (`.opencode/opencode.json`), set options such as `stealth`, remove the `plugins` entry to unload, and verify with `opencode debug agents` and `/oc-beads:diagnostics`.
 
 If you already ran `bd setup opencode`, `bd setup opencode --remove` deletes the Beads section from `AGENTS.md` (prime still arrives through the plugin), or simply leave it: while prime is attached, the plugin replaces that managed block in outgoing requests with a one-line pointer without editing `AGENTS.md`.
@@ -132,7 +132,9 @@ Starting with beta.2, the package-owned `oc-beads:status` is removed without an 
 
 ## Typed operations and permissions
 
-The normal public entrypoint enables thirteen operations in the native `beads` code-mode namespace. No wrapper, activation setting or manual skill copy is needed. Registration requires the host tool, permission and session interfaces. Diagnostics reports unavailable interfaces. Use the actual request capabilities to choose between composed `execute`, directly exposed `beads_*` tools, or eligible CLI fallback. In `execute`, look up the current signature for a known operation. For a full inventory, collect the `items` from each page and follow `next.offset` with the same namespace and query. A Beads result's `complete` field describes that operation's results.
+The normal public entrypoint enables eleven operations in plugin 2.5.8 and thirteen in the unreleased source. No wrapper, activation setting or manual skill copy is needed. Registration requires the host tool, permission and session interfaces. Diagnostics reports unavailable interfaces. Use the actual request capabilities to choose between composed `execute`, directly exposed `beads_*` tools, or eligible CLI fallback. In `execute`, look up the current signature for a known operation. For a full inventory, collect the `items` from each page and follow `next.offset` with the same namespace and query. A Beads result's `complete` field describes that operation's results.
+
+**Unreleased:** The following `comment` and `release` examples require the new operations.
 
 For an authorized discussion entry, call `beads.comment({ id: "project-abc", text: "Ready for review." })` with the full issue ID. The session-and-agent actor is the visible author. An acknowledged result carries the native comment ID in `reference` and the issue ID in `target`. Use `beads.note` for progress checkpoints in the issue's notes. If a comment result is uncertain, check the issue's comments with separately authorized access before considering another write.
 
