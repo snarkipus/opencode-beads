@@ -8,6 +8,12 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## OpenCode 2.6.1 native qualification
+
+Plugin 2.6.2 carries forward the native results from a local qualification archive (SHA-256 `7777ae71d59dd47b0c968fd98768607b6037f72af932021300425a9e95420089`) built before the version bump, not the published 2.6.1 plugin. The unreleased plugin archive passed native checks on OpenCode 2.6.1 (Linux x64) with a scripted loopback provider and disposable Beads 1.3.4 stores. Checks covered Code Mode discovery, attributed writes and readback, permission refusal, cancellation, adapter faults versus typed results, uncertain-write recovery across compaction, and session restart, fork, revert and deletion. This did not exercise a live model, installed plugin unload or native diagnostics. Beads 1.4.0 was checked separately at the CLI contract boundary.
+
+## Earlier plugin releases
+
 Plugin 2.6.1 carries forward the host and CLI evidence below. The [error propagation fix](https://github.com/snarkipus/opencode-beads/pull/81) was tested at the adapter boundary, not in a new live OpenCode session.
 
 Plugin 2.6.0 adds attributed comments and guarded claim release. The [feature implementation](https://github.com/snarkipus/opencode-beads/pull/79) was tested in native OpenCode 2.5.1 Code Mode with Beads 1.3.4, a disposable store and a loopback model stub. The smoke test covered discovery, permissions and independent readback for both operations. Separate disposable CLI checks covered Beads 1.3.1, 1.3.4 and 1.4.0. These checks did not exercise a live provider or migrate existing stores. The release carries forward earlier host evidence for unchanged behavior.
