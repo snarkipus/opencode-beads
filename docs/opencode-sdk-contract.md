@@ -11,7 +11,7 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3`, and
+- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4`, and
   `2.3.0` for development typing only. The only import is
   `import type { Plugin } from "@opencode/plugin"`, so the package installs
   nothing from OpenCode and runs on the host's runtime.
@@ -79,12 +79,12 @@ records the native cases and the fork/revert request observations.
 
 The 2.5.1 marker covers the [tagged release](https://github.com/anomalyco/opencode/releases/tag/v2.5.1) at `d98c6c183c72d0f9aa66108721b2a27c04936df2`. The JavaScript plugin loader is unchanged. SDK changes include GUI icon names. Host changes include Code Mode subcall interruption status and top-level repair routing, plus an additive environment-secret migration and a transient blob-hash migration retry. See the [bounded qualification](compatibility-evidence.md#opencode-251-native-qualification).
 
-The 2.6.3 marker covers [tagged source](https://github.com/anomalyco/opencode/tree/af61279cc079a90a911258eea4d20790a4ad2ac7). See the [native qualification](compatibility-evidence.md#opencode-263-native-qualification).
+The 2.6.4 marker covers [tagged source](https://github.com/anomalyco/opencode/tree/a448ad5c1c124f63b3395a2099a9f19269282247). See the [native qualification](compatibility-evidence.md#opencode-264-native-qualification).
 
 When reviewing the next OpenCode qualification baseline, check the root
 `packageManager` in that exact release tag. Review any change to the exact Bun
 version before updating the local [development pin](../package.json), which CI and
-release workflows also read. The [OpenCode v2.6.3 manifest](https://github.com/anomalyco/opencode/blob/v2.6.3/package.json)
+release workflows also read. The [OpenCode v2.6.4 manifest](https://github.com/anomalyco/opencode/blob/v2.6.4/package.json)
 pins `bun@1.4.4`.
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
@@ -127,7 +127,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).

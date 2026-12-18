@@ -9,6 +9,7 @@ const ADDITIONAL_HOST_VERSIONS = [
   "2.5.1",
   "2.6.1",
   "2.6.3",
+  "2.6.4",
 ];
 
 /** Display label for diagnostics; admission itself uses {@link isSupportedOpenCodeVersion}. */
