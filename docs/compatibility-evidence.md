@@ -8,6 +8,12 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## OpenCode 2.6.3 native qualification
+
+On Linux x64, the original 2.6.2 candidate skipped registration on OpenCode 2.6.3. A local archive with only the exact host added to admission (SHA-256 `28f5e8473bc13dca22a40357172231b607ebe2b1a29c6d935f5efd0ebf6e30c8`) exposed 30 commands and 13 typed operations. Checks with a scripted loopback provider and disposable Beads 1.3.4 stores covered attributed writes and readback, refusal, cancellation, fault propagation, interrupted-write recovery across compaction, restart, fork and transcript-only revert. They did not exercise a live model or file restoration.
+
+On both 2.6.1 and 2.6.3, switching models after a controlled compaction could replay an older command outside the plugin’s readable history. The plugin reported its [missing guidance](https://github.com/anomalyco/opencode/issues/57424) rather than reconstructing it.
+
 ## OpenCode 2.6.1 native qualification
 
 Plugin 2.6.2 carries forward the native results from a local qualification archive (SHA-256 `7777ae71d59dd47b0c968fd98768607b6037f72af932021300425a9e95420089`) built before the version bump, not the published 2.6.1 plugin. The unreleased plugin archive passed native checks on OpenCode 2.6.1 (Linux x64) with a scripted loopback provider and disposable Beads 1.3.4 stores. Checks covered Code Mode discovery, attributed writes and readback, permission refusal, cancellation, adapter faults versus typed results, uncertain-write recovery across compaction, and session restart, fork, revert and deletion. This did not exercise a live model, installed plugin unload or native diagnostics. Beads 1.4.0 was checked separately at the CLI contract boundary.

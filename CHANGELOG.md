@@ -22,7 +22,7 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ### Changed
 
-- Add exact OpenCode 2.6.1 support while retaining previous hosts. OpenCode 2.6.0 and other unqualified 2.6.x versions remain unsupported.
+- Add support for OpenCode 2.6.1 and 2.6.3 while retaining previous hosts. OpenCode 2.6.0 and other unqualified 2.6.x versions remain unsupported.
 
 ## [2.6.1]
 

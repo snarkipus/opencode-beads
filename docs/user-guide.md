@@ -59,7 +59,7 @@ Check the [supported versions](../README.md#supported-versions) first. If your h
 
 ### Upgrading to 2.6.2
 
-- **Plugin 2.6.2** adds support for exact OpenCode `2.6.1` and retains [previously supported hosts](#compatibility). Plugin 2.6.1 does not register on OpenCode `2.6.1`. The plugin requires `bd` `1.3.1` through `1.x`.
+- **Plugin 2.6.2** adds support for OpenCode `2.6.1` and `2.6.3` and retains [previously supported hosts](#compatibility). Plugin 2.6.1 does not register on either host. The plugin requires `bd` `1.3.1` through `1.x`.
 - **From 2.2.x through 2.6.1**, confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.6.2`, and verify with `/oc-beads:diagnostics`.
 - **If also upgrading to Beads 1.4.0**, follow the [native store procedure](#native-beads-store-behavior) before replacing the CLI or starting a session with it.
 - **Legacy `autoMigrate`:** existing `true`/`false` values are accepted and ignored without warnings and can be removed from configuration.
@@ -210,7 +210,7 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | OpenCode (2.5.3) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, or `2.4.5` | [Bounded native qualification on exact 2.4.5](compatibility-evidence.md#opencode-245-native-qualification) on the pre-release artifact |
 | OpenCode (2.5.4) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, or `2.4.6` | [Bounded native qualification on exact 2.4.6](compatibility-evidence.md#opencode-246-native-qualification) on the pre-release artifact |
 | OpenCode (2.5.6) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Bounded qualification for exact 2.5.1](compatibility-evidence.md#opencode-251-native-qualification) on the pre-release artifact |
-| OpenCode (2.6.2) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, or `2.6.1` | [Pre-release native qualification](compatibility-evidence.md#opencode-261-native-qualification) on exact OpenCode 2.6.1 |
+| OpenCode (2.6.2) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, or `2.6.3` | [Pre-release native qualification](compatibility-evidence.md#opencode-263-native-qualification) on OpenCode 2.6.3 and [2.6.1](compatibility-evidence.md#opencode-261-native-qualification) |
 | OpenCode (2.6.1) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | Host evidence carried forward from 2.6.0; adapter regression tests only for the patch |
 | OpenCode (2.6.0) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Code Mode smoke test](compatibility-evidence.md) on OpenCode 2.5.1 with Beads 1.3.4; earlier host evidence carried forward |
 | OpenCode (2.5.8) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Inherited native evidence](compatibility-evidence.md) from earlier artifacts, including exact OpenCode 2.5.1 |
