@@ -18,6 +18,12 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.6.2]
+
+### Changed
+
+- Add support for OpenCode 2.6.1 and 2.6.3 while retaining previous hosts. OpenCode 2.6.0 and other unqualified 2.6.x versions remain unsupported.
+
 ## [2.6.1]
 
 ### Fixed
@@ -538,7 +544,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.6.1...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.6.2...HEAD
+[2.6.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.2
 [2.6.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.1
 [2.6.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.0
 [2.5.8]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.5.8
