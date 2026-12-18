@@ -8,6 +8,12 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## OpenCode 2.6.4 native qualification
+
+Plugin 2.6.2 skipped registration on OpenCode 2.6.4. A local copy admitting only that additional host (SHA-256 `0567004504eb01d42d3b3ed13c3cbe80ca5386ba59918d2820d19c70f016ca26`) registered 30 commands, 13 typed operations, the skill and the task agent. Plugin 2.6.3 carries forward these Linux x64 results from a scripted loopback provider and disposable Beads 1.3.4 stores. Checks covered permissions, cancellation, attributed writes and readback, compaction recovery, restart, fork, transcript revert and plugin reload.
+
+On both 2.6.3 and 2.6.4, Code Mode received the full typed result before OpenCode shortened the preview sent to the model. Version 2.6.4 kept the beginning and end instead of just the beginning. A scripted caller stopped on an uncertain write; separate recovery guidance survived and readback confirmed a single append. No live model or file restoration was tested.
+
 ## OpenCode 2.6.3 native qualification
 
 On Linux x64, the original 2.6.2 candidate skipped registration on OpenCode 2.6.3. A local archive with only the exact host added to admission (SHA-256 `28f5e8473bc13dca22a40357172231b607ebe2b1a29c6d935f5efd0ebf6e30c8`) exposed 30 commands and 13 typed operations. Checks with a scripted loopback provider and disposable Beads 1.3.4 stores covered attributed writes and readback, refusal, cancellation, fault propagation, interrupted-write recovery across compaction, restart, fork and transcript-only revert. They did not exercise a live model or file restoration.
