@@ -140,7 +140,7 @@ Selected workflows SHALL preserve the user's requested execution scope, distingu
 
 ### Requirement: Explicit native availability and fallback
 
-Bounded qualification SHALL target exact OpenCode 2.3.0, 2.4.1, 2.4.2, 2.4.3, 2.4.4, 2.4.5, 2.4.6, 2.5.0, 2.5.1, 2.6.1, 2.6.3, 2.6.4, and 2.6.5. Registration and diagnostics SHALL share `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5`. Admission SHALL NOT imply measured compatibility. The plugin SHALL preserve pins and SHALL NOT keep a 2.1 shim or silently migrate installations. Publication needs separate approval.
+Bounded qualification SHALL target exact OpenCode 2.3.0, 2.4.1, 2.4.2, 2.4.3, 2.4.4, 2.4.5, 2.4.6, 2.5.0, 2.5.1, 2.6.1, 2.6.3, 2.6.4, 2.6.5, and 2.6.6. Registration and diagnostics SHALL share `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6`. Admission SHALL NOT imply measured compatibility. The plugin SHALL preserve pins. A 2.1 shim and silent migration are forbidden. Publication needs separate approval.
 
 #### Scenario: A different host version is considered
 

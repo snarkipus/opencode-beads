@@ -8,6 +8,12 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## OpenCode 2.6.6 native qualification
+
+Plugin 2.6.4 skipped registration on OpenCode 2.6.6. A local copy adding only that host (SHA-256 `20bbb3d5603bc712a0f450be9fa07f5d406b48b7403f3dbc8a4df5ccc85aae4a`) registered 30 commands, 13 typed operations, the skill and the task agent. Checks used the official Linux x64 host, disposable embedded Beads 1.3.4 stores and a scripted loopback provider, not live models.
+
+Before and after reload, OpenCode listed Beads as server-only and returned HTTP 404 for its GUI bundle. A separate GUI fixture confirmed that the HTTP endpoint returned files when requested and omitted them on a matching revision. These checks did not test Desktop or Web rendering. Permission refusal and cancellation prevented writes. Independent readback confirmed a single append after an interrupted write and restart.
+
 ## OpenCode 2.6.5 native qualification
 
 Plugin 2.6.3 skipped registration on OpenCode 2.6.5. A local copy adding only that host (SHA-256 `b62fcd86f95bfc640c7625be31dd667d45af778b6d010fd1e4b36f913c5edb9a`) registered 30 commands, 13 typed operations, the skill and the task agent. Checks used the official Linux x64 host, disposable embedded Beads 1.3.4 stores and a scripted loopback provider, not live models.
