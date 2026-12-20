@@ -8,6 +8,14 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## OpenCode 2.6.5 native qualification
+
+Plugin 2.6.3 skipped registration on OpenCode 2.6.5. A local copy adding only that host (SHA-256 `b62fcd86f95bfc640c7625be31dd667d45af778b6d010fd1e4b36f913c5edb9a`) registered 30 commands, 13 typed operations, the skill and the task agent. Checks used the official Linux x64 host, disposable embedded Beads 1.3.4 stores and a scripted loopback provider, not live models.
+
+Permission refusal and cancellation prevented writes. Recovery guidance survived compaction after an interrupted append. Neither an empty model response nor a managed restart automatically repeated a completed append. Explicit resubmission did duplicate it: verify current state before retrying an uncertain write.
+
+The [OpenCode migration](https://github.com/anomalyco/opencode/blob/224ee6e2b793f63aec5e52a31f3a96ae7349a738/packages/core/src/database/migration/20261218030000_session_doorbell.ts) moves restart markers from inbox rows to sessions. In a disposable database with synthetic wake markers, 2.6.4 reopened the migrated database but left a session marked only by 2.6.5 pending. Returning to 2.6.5 resumed it once.
+
 ## OpenCode 2.6.4 native qualification
 
 Plugin 2.6.2 skipped registration on OpenCode 2.6.4. A local copy admitting only that additional host (SHA-256 `0567004504eb01d42d3b3ed13c3cbe80ca5386ba59918d2820d19c70f016ca26`) registered 30 commands, 13 typed operations, the skill and the task agent. Plugin 2.6.3 carries forward these Linux x64 results from a scripted loopback provider and disposable Beads 1.3.4 stores. Checks covered permissions, cancellation, attributed writes and readback, compaction recovery, restart, fork, transcript revert and plugin reload.
