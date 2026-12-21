@@ -331,7 +331,8 @@ The integration SHALL present all 29 WORKFLOWS callbacks as compact native user 
 
 - **WHEN** a user invokes any of the 29 WORKFLOWS callbacks
 - **THEN** its visible entry is the compact command invocation with exact user free text rather than generated workflow instructions
-- **AND** all names, purposes, authority contracts and guidance resources remain unchanged; only the prime description and its new invocation guidance change to explain how bare prime requests a guarded refresh
+- **AND** all command names, authority contracts and installed resource paths remain unchanged
+- **AND** bare prime requests a guarded refresh; delete, export, import and rename-prefix use the consequential workflow guidance, and search, show, comments and decision use the evidence-aware recovery guidance; other purposes remain unchanged
 
 #### Scenario: Normal native input admission
 
@@ -378,7 +379,7 @@ The integration SHALL present all 29 WORKFLOWS callbacks as compact native user 
 #### Scenario: Existing workflow authority and resource contracts
 
 - **WHEN** any migrated workflow is invoked with action, help, guide, missing-input or explicit mode details
-- **THEN** subject to the prime clarification above, its existing purpose, common instructions, all installed skill/resource paths, required targets and acceptance ownership remain controlling with actual execution-derived actor/capabilities/native permission
+- **THEN** subject to the workflow clarifications above, its existing purpose, common instructions, all installed skill/resource paths, required targets and acceptance ownership remain controlling with actual execution-derived actor/capabilities/native permission
 - **AND** restore remains display-only absent --apply, compact --auto and --dolt each need separate authority, QuickStart uses current installed guidance, stats means issue-database overview, and no implicit administration, cascade, initialization or repair is inferred
 
 #### Scenario: Snapshot retrieval is unavailable
@@ -672,3 +673,86 @@ The plugin SHALL attach eligible Beads context per request but regenerate guarde
 - **WHEN** a report wakes an idle parent or reaches an already active parent
 - **THEN** the plugin supplies guidance to reconcile the actual report with current relevant task and knowledge reads before reliance or disclose the gap without claiming success
 - **AND** neither a launch acknowledgement nor regenerated prime establishes completion or authorizes restarting work
+
+### Requirement: Consequential workflow guidance
+
+The plugin SHALL deliver guidance for delete, import, export and rename-prefix that identifies consequential effects, limits execution to authorized scope and distinguishes verified results from unknowns.
+
+#### Scenario: Delete has wider or uncertain effects
+
+- **WHEN** deletion or orphaning could affect children or non-child dependents
+- **THEN** the guidance requires establishing affected identities against authorized scope before mutation, not accepting totals alone
+- **AND** it directs the agent to stop and explain unresolved or excess impact without attempting mutation or substituting another action
+
+#### Scenario: Transfer selection
+
+- **WHEN** importing or exporting records
+- **THEN** the guidance requires resolving source, destination and authorized record classes, distinguishing opt-in memory from broader `--all`
+- **AND** it directs verification of actual transferred content within scope rather than relying on counts or preview alone
+
+#### Scenario: Import collision or pending changes
+
+- **WHEN** planning an import
+- **THEN** the guidance calls for resolving same-key overwrites, missing timestamps and authority for stale replacement before writing
+- **AND** it warns that unrelated pending edits may be committed even with automatic commits disabled and requires a verified clean working set when isolation matters or a stop
+
+#### Scenario: Import reports success or partial progress
+
+- **WHEN** an import may have written records
+- **THEN** the guidance calls for checking affected issues, memories and relevant history against prior state, distinguishing actual creations, updates, skips and memory effects even when created counts include updates
+- **AND** it requires disclosure of verification gaps and reconciliation of partial or uncertain writes before any retry
+
+#### Scenario: Prefix change
+
+- **WHEN** a prefix change is requested
+- **THEN** the guidance requires inspecting scope and previewing before execution, then checking representative IDs, relationships and text references after execution
+- **AND** it requires reporting leftovers or gaps rather than assuming all fields changed or performing unrequested repairs
+
+#### Scenario: Scope and permission are distinct
+
+- **WHEN** a consequential workflow is invoked
+- **THEN** the guidance preserves explanation-only requests, asks only for missing inputs or unresolved authority, and directs sufficiently scoped permitted actions without an extra confirmation gate
+- **AND** it preserves executor attribution, cancellation and separately authorized shell access without bypassing denials, inferring setup or sync, or claiming unverified success
+
+### Requirement: Evidence-aware recovery and decisions
+
+The plugin SHALL guide search, show, comments and decision according to requested evidence, authorized scope and verified outcomes.
+
+#### Scenario: Search misses relevant text
+
+- **WHEN** a user seeks an issue by description, notes or discussion
+- **THEN** guidance distinguishes issue and memory search, identifies appropriate scoped field or discussion reads and reports limits without inferring absence from a simple miss
+
+#### Scenario: Issue details omit discussion
+
+- **WHEN** show or comments requires discussion not returned by a detail read
+- **THEN** guidance calls for an authorized thread read with authors and timestamps or disclosure of the gap, not treating a count or complete batch as thread content
+- **AND** ordinary detail reads do not require fetching all discussions
+
+#### Scenario: Comment acknowledgement is missing
+
+- **WHEN** an authorized full-ID discussion write has an uncertain outcome
+- **THEN** guidance distinguishes comments from task notes and requires separately authorized reconciliation by target, author, body and available reference before considering another write
+- **AND** ambiguous or unavailable evidence remains unresolved without blind replay
+
+#### Scenario: Ordinary versus structured decision
+
+- **WHEN** asked to record a decision
+- **THEN** guidance uses the established project home unless structured Beads recording is explicitly requested, clarifies missing required details and preserves rationale, supplied alternatives and affected work
+- **AND** it does not silently substitute a task, invent a destination or create an extra record
+
+#### Scenario: Retrieve decision history
+
+- **WHEN** asked to list or show structured decisions
+- **THEN** guidance addresses type, requested status scope including retired decisions when applicable, result limits, rationale and relevant links without mutation
+
+#### Scenario: Link or retire a decision
+
+- **WHEN** a replacement or association is requested
+- **THEN** guidance distinguishes association from supersession, checks targets, requires retirement authority before closure and verifies both records, relationship direction and requested audit evidence
+- **AND** it reports confirmed IDs and incomplete steps separately, reconciling uncertain effects before retry
+
+#### Scenario: Capability gap versus refusal
+
+- **WHEN** a required operation is unavailable, denied, cancelled, held or unsuccessful
+- **THEN** guidance distinguishes unsupported capabilities from failed attempts, preserves direct shell authorization and executor safeguards, stops dependent work on failure and reports gaps without bypass, automatic retry or false success
