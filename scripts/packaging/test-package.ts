@@ -386,6 +386,7 @@ try {
     const expectedTools = [
       "find",
       "get",
+      "thread",
       "edges",
       "memories",
       "recall",
@@ -395,6 +396,8 @@ try {
       "comment",
       "update",
       "close",
+      "reopen",
+      "addDependency",
       "create",
       "remember",
     ].sort();

@@ -37,6 +37,7 @@ test("registers the code-mode operations without injected dependencies and dispo
     [
       "find",
       "get",
+      "thread",
       "edges",
       "memories",
       "recall",
@@ -46,6 +47,8 @@ test("registers the code-mode operations without injected dependencies and dispo
       "comment",
       "update",
       "close",
+      "reopen",
+      "addDependency",
       "create",
       "remember",
     ].sort(),

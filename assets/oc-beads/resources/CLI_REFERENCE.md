@@ -97,10 +97,11 @@ fields, notes, acceptance and dependencies without mutation.
 Simple search can match titles and IDs but miss other fields. For a description
 or note, use supported `bd list --desc-contains` or `--notes-contains` filters
 with the requested status scope and check result limits. Neither searches the
-thread. When relevant, use `bd show <id> --include-comments --json --sandbox`
-or an explicit thread read. Include authors and timestamps when presenting the
-thread. Do not fetch every discussion by default. These CLI reads need separately
-authorized direct shell outside execute. On refusal,
+thread. When discussion matters, discover the typed `thread` read. If that
+capability is unavailable and separately authorized direct shell is available,
+use `bd show <id> --include-comments --json --sandbox` with the full issue ID
+and verify the resolved ID and comment count. Include authors and timestamps
+when presenting the thread. Fetch only relevant discussions. On refusal,
 cancellation, failure or a hold, report the gap and stop dependent work; do not
 switch routes.
 

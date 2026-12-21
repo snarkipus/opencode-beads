@@ -69,6 +69,8 @@ describe("historical command payload parity", () => {
     }
     expect(actual).toEqual({
       ...baseline.commands,
+      "oc-beads:dep": "23e21d0723322fefbb4c120bf4c684adad2d0ff9d74bf8315cdb3a6b2f8bd14f",
+      "oc-beads:reopen": "5438a2db5c4be04425ac662d02d576d8854dd55381e4424af486a95ce317432f",
       "oc-beads:comments": "9ec56f146e82e8a3037e590cef618ce7deba1657928eeb3d05787a05bc92087c",
       "oc-beads:decision": "daf04629bd6503ec320a396f2aa4b73d4640072d48998dd9dcac01c0e4b5f0ef",
       "oc-beads:search": "ab42e245e7471f090983784eeb1568e56345f05a43c56fc0b10649a2a1d5d3da",

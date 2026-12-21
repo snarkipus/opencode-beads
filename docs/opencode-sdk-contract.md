@@ -146,8 +146,8 @@ emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selec
 | `ctx.session.get` | Confirms the session's current location before supplying context or snapshots or running location-bound diagnostic probes. | `src/host.ts`, `src/host-diagnostics.ts` | [Explicit native availability](../openspec/specs/workflow-access/spec.md#scenario-plugin-reloads-or-a-session-changes-location) |
 | `ctx.command.transform`, `ctx.command.list`, `ctx.session.prompt` | Registers 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics`; each body submits one ordinary prompt with compact visible text and a durable snapshot; diagnostics passes exact invocation text to its existing callback, captures finished compact code-rendered tables with DATE/VERSION/native root PATH below the title by default or bounded evidence for exact trimmed case-insensitive `details` or `details remote`; exact `help` bypasses that callback and captures a self-contained static reference, and new diagnostic captures delimit the finished report with actual newline separation before the retained invocation; the subsequent visible response remains model-mediated. Replay uses that saved selection without recollection or retrofitting old snapshots. Configuration/file commands replay later and keep precedence. | `src/workflows.ts`, `src/host.ts`, `src/host-diagnostics.ts` | [Discoverable selected workflows](../openspec/specs/workflow-access/spec.md#requirement-discoverable-selected-workflows), [Read-only native diagnostics](../openspec/specs/workflow-access/spec.md#requirement-read-only-native-diagnostics) |
 | `ctx.skill.transform`, `ctx.skill.list` | The transform registers the packaged `oc-beads` skill by path and checks collisions through its editor on rebuild. Diagnostics lists effective skills separately. | `src/host.ts`, `src/workflows.ts`, `src/host-diagnostics.ts`, `assets/oc-beads/` | [Owned installation and user customization](../openspec/specs/workflow-access/spec.md#requirement-owned-installation-and-user-customization) |
-| `ctx.tool.transform` | Registers thirteen operations in the `beads` namespace with `{ namespace: "beads", permission: "shell", codemode: true }`. Native shell is never callable inside `execute`. | `src/continuity.ts` | [Typed daily-loop composition](../openspec/specs/work-continuity/spec.md#requirement-typed-daily-loop-composition) |
-| `ctx.permission.assert` | Each typed operation asserts its exact `bd` argv with the actual invocation session/agent/message/call and `save: []`. | `src/continuity.ts` | [Restricted-agent typed operation boundary](../openspec/specs/workflow-access/spec.md#requirement-restricted-agent-typed-operation-boundary) |
+| `ctx.tool.transform` | Registers sixteen operations in the `beads` namespace with `{ namespace: "beads", permission: "shell", codemode: true }`. Native shell is never callable inside `execute`. | `src/continuity.ts` | [Typed daily-loop composition](../openspec/specs/work-continuity/spec.md#requirement-typed-daily-loop-composition) |
+| `ctx.permission.assert` | Typed operations assert the exact rendered `bd` argv with the actual invocation session/agent/message/call and `save: []`. Reopen and addDependency submit all preflight and write resources together before any of those commands run. | `src/continuity.ts` | [Restricted-agent typed operation boundary](../openspec/specs/workflow-access/spec.md#requirement-restricted-agent-typed-operation-boundary) |
 | `ctx.tool.hook("execute.after")` | Adds a neutral next-request reconciliation cue after a `subagent` call, including a launch handle or error; it does not determine completion. Outer `execute` results add nothing. | `src/host.ts` | [Delegated knowledge and closure evidence](../openspec/specs/work-continuity/spec.md#requirement-delegated-knowledge-and-closure-evidence) |
 | `ctx.event.subscribe({ signal })` | `session.deleted`, `session.moved` and `session.forked` drop scoped session state. Execution interruption or failure and compaction failure retain recovery evidence independently of the prime cache. | `src/host.ts` | [Recovery from durable state](../openspec/specs/work-continuity/spec.md#requirement-recovery-from-durable-state) |
 | Diagnostics output | V2 has no plugin log API; rate-limited `console.warn` lines prefixed `[opencode-beads]`. | `src/host.ts` | — |
@@ -178,6 +178,23 @@ a single issue row matching the requested ID. When both validate, the
 acknowledged response contains an `issues` map keyed by those IDs and
 `complete: true`. The normative requirements are in
 [Typed daily-loop composition](../openspec/specs/work-continuity/spec.md#requirement-typed-daily-loop-composition).
+
+`tools.beads.thread({ id: "project-42" })` independently requests permission for
+`bd show project-42 --include-comments --json --sandbox`. The reply must identify
+exactly the requested issue and supply an explicit count consistent with the
+validated comments. An absent `comments` property is empty only with a count of
+zero. The adapter projects discussion fields in native order and reports
+`complete: null`. It redacts CLI payloads from read failures. Separate `get` and
+`thread` calls can observe different states. [Submission evidence example](../assets/oc-beads/resources/CODE_MODE.md#read-choose-then-act)
+
+`tools.beads.reopen({ id: "project-42", reason: "Regression reproduced." })`
+requires a successful `bd show project-42 --json --sandbox` response identifying
+one matching closed issue. The adapter rechecks execution authority before
+running `bd reopen` with the reason in a single `--reason=<text>` argument,
+plus `--json`, the invocation's `--actor`, and `--sandbox`. Only successful
+output containing one matching open issue acknowledges the write. The preflight
+and write are separate operations. Independent native history can verify the
+recorded actor and reason. [Reopening recovery](../assets/oc-beads/resources/RESUMABILITY.md#recover-a-reopening)
 
 - The native CLI contract exercises flags, output shapes and exit codes in disposable Beads workspaces. [CLI contract runner](../scripts/bd-contract.ts)
 - Adapter fixtures exercise argv, permission assertions, response validation and partial results through the registered tool surface. [Continuity tests](../tests/continuity.test.ts)

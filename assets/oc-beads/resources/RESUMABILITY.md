@@ -166,10 +166,31 @@ The typed `note` operation is append-only. When only typed operations are availa
 
 ## Recover discussion
 
-Read `bd comments <id> --json --sandbox` in a separately authorized direct
-shell turn when the thread is needed. Show authors and times. A failed read
-is not an empty discussion. Use typed `comment` with a full ID for an authorized
-post; keep task checkpoints in notes. If acknowledgement is lost, separately
-verify the target, executor author, body and available comment ID against the
-thread. Duplicate matches or unavailable evidence leave delivery uncertain.
-Do not repost or switch routes on failure, denial, cancellation or a hold.
+Discover the typed `thread` read and supply the full issue ID. When that
+capability is unavailable and direct shell is separately authorized, use
+`bd show <id> --include-comments --json --sandbox` and verify the returned
+issue ID and comment count. Include the author, time and any supplied comment
+ID for relevant evidence. Report a failed read as a gap. Follow the
+[submission evidence example](CODE_MODE.md#read-choose-then-act) when recovering
+a revision from discussion.
+
+Use typed `comment` with a full ID for an authorized post and keep task
+checkpoints in notes. If acknowledgement is lost, separately verify the target,
+executor author, body and available comment ID against the thread. Duplicate
+matches or unavailable evidence leave delivery uncertain. Do not repost or
+switch routes on failure, denial, cancellation or a hold.
+
+## Recover a reopening
+
+Use typed `reopen` when available for an authorized reopening with a full issue
+ID and a nonblank literal reason. The adapter authorizes both commands and
+checks that the exact issue is closed before asking Beads to reopen it. This
+check and the write are separate observations. Existing assignment is preserved.
+
+After a started reopening with an uncertain outcome, use separately authorized
+`get` to inspect the issue and its assignee. Current status alone cannot verify
+the reopening event. With separately authorized direct shell, use
+`bd history <id> --events` for the full issue ID and check the `reopened` event
+for the executor actor and exact reason. If event history is unavailable, report
+the evidence gap and escalate. Stop dependent work on denial, failure or
+cancellation. Avoid retrying or substituting an update for the reopening.

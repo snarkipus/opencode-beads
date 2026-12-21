@@ -3,7 +3,7 @@ import type { Info } from "@opencode/plugin/promise/tool";
 import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, parse, relative, sep } from "node:path";
-import { inputs, outputFor, type JS } from "./continuity-schemas";
+import { FIND_ISSUE_TYPES, inputs, outputFor, type JS } from "./continuity-schemas";
 import { checkBeadsStore, createGuardRuntime } from "./guard";
 import { PrimeLaunchError, PrimeProcessError, PrimeTimeoutError, runBd } from "./prime";
 
@@ -23,6 +23,7 @@ export interface ContinuityResult {
   value?: string;
   data?: Record<string, unknown>;
   comment?: { id: string; issue_id: string; author: string; text: string };
+  comments?: Array<{ id?: string; issue_id: string; author: string; created_at: string; text: string }>;
   issue?: Record<string, unknown>;
   issues?: Record<string, Record<string, unknown>>;
   failed?: Array<{ id: string; detail: string }>;
@@ -77,6 +78,7 @@ export function executorActor(context: { sessionID: string; agent: string }): st
 export type Operation =
   | "find"
   | "get"
+  | "thread"
   | "edges"
   | "memories"
   | "recall"
@@ -86,10 +88,14 @@ export type Operation =
   | "comment"
   | "update"
   | "close"
+  | "reopen"
+  | "addDependency"
   | "create"
   | "remember";
 type Data = Record<string, unknown>;
 const TOKEN_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/;
+const REOPEN_UNCERTAIN_DETAIL =
+  "The Beads CLI did not acknowledge reopening. Use separately authorized get and native event history before considering another write. Escalate if event history is unavailable.";
 
 function record(value: unknown): value is Data {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -163,7 +169,7 @@ function fields(data: unknown, allowed: readonly string[]): Data {
 /**
  * Require an integer priority from 0 through 4.
  *
- * @param value - Required create priority or the supplied optional update priority.
+ * @param value - Priority supplied to create, update, or find.
  */
 function validatePriority(value: unknown): void {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 4)
@@ -207,6 +213,11 @@ function validateFind(d: Data): void {
   )
     throw new Error("Invalid status filter");
   if (d.labels !== undefined) list(d, "labels");
+  if ((d.priority !== undefined || d.type !== undefined) && d.view !== "ready" && d.view !== "list")
+    throw new Error("priority and type filters require ready or list");
+  if (d.priority !== undefined) validatePriority(d.priority);
+  if (d.type !== undefined && (typeof d.type !== "string" || !FIND_ISSUE_TYPES.includes(d.type)))
+    throw new Error("Invalid issue type filter");
 }
 
 /**
@@ -251,8 +262,9 @@ function validateCreate(data: Data): void {
  */
 function validate(operation: Operation, input: unknown): Data {
   const allowed: Record<Operation, string[]> = {
-    find: ["view", "parent", "assignee", "status", "labels", "text", "limit"],
+    find: ["view", "parent", "assignee", "status", "labels", "text", "limit", "priority", "type"],
     get: ["ids"],
+    thread: ["id"],
     edges: ["id", "direction", "types"],
     memories: ["search"],
     recall: ["key"],
@@ -262,15 +274,26 @@ function validate(operation: Operation, input: unknown): Data {
     comment: ["id", "text"],
     update: ["id", "set"],
     close: ["id", "reason"],
+    reopen: ["id", "reason"],
+    addDependency: ["id", "dependsOn", "type"],
     create: ["title", "type", "priority", "description", "acceptance", "design", "parent", "discoveredFrom", "labels"],
     remember: ["key", "text"],
   };
   const d = fields(input, allowed[operation]);
-  if (["edges", "claim", "release", "note", "comment", "update", "close"].includes(operation))
+  if (["thread", "edges", "claim", "release", "note", "comment", "update", "close", "reopen"].includes(operation))
     stringField(d, "id", true);
   if (["recall", "remember"].includes(operation)) stringField(d, "key", true);
   if (["remember", "note", "comment"].includes(operation)) stringField(d, "text");
-  if (operation === "close") stringField(d, "reason");
+  if (operation === "close" || operation === "reopen") stringField(d, "reason");
+  if (operation === "addDependency") {
+    const id = stringField(d, "id", true);
+    const other = stringField(d, "dependsOn", true);
+    if (id === other) throw new Error("Dependency endpoints must be distinct");
+    if (id.startsWith("external:") || other.startsWith("external:"))
+      throw new Error("Expected issue IDs, not external capabilities");
+    if (!["blocks", "related", "discovered-from"].includes(stringField(d, "type")))
+      throw new Error("Invalid dependency type");
+  }
   if (operation === "get") list(d, "ids");
   if (operation === "memories" && d.search !== undefined) stringField(d, "search");
   if (operation === "edges") {
@@ -284,6 +307,25 @@ function validate(operation: Operation, input: unknown): Data {
   return d;
 }
 
+/** Plan the exact permission resources and spawn order from validated input.
+ * @param operation - Registered operation.
+ * @param d - Validated input.
+ * @param actor - Derived executor for writes only.
+ */
+function argv(operation: Operation, d: Data, actor?: string): string[][] {
+  const commands = operationArgs(operation, d, actor);
+  if ((actor === undefined && operation !== "edges") || operation === "remember") return commands;
+  if (operation === "addDependency")
+    return [
+      ["show", String(d.id), "--json", "--sandbox"],
+      ["show", String(d.dependsOn), "--json", "--sandbox"],
+      ...commands,
+    ];
+  const target = operation === "create" ? d.discoveredFrom : d.id;
+  if (target === undefined) return commands;
+  return [["show", String(target), "--json", "--sandbox"], ...commands];
+}
+
 /**
  * Build canonical CLI arguments with invocation flags before any explicit terminator.
  * Get uses one command per ID; bounded find views request one extra row to detect truncation.
@@ -292,18 +334,26 @@ function validate(operation: Operation, input: unknown): Data {
  * @param d - Input already checked by the operation validator.
  * @param actor - Derived executor for writes, omitted for reads.
  */
-function argv(operation: Operation, d: Data, actor?: string): string[][] {
+function operationArgs(operation: Operation, d: Data, actor?: string): string[][] {
   const executionFlags = ["--json", ...(actor === undefined ? [] : ["--actor", actor]), "--sandbox"];
   const flags = (value: Data, mapping: Record<string, string>): string[] =>
     Object.entries(mapping).flatMap(([key, flag]) => (value[key] === undefined ? [] : [flag, String(value[key])]));
   switch (operation) {
     case "get":
       return (d.ids as string[]).map((id) => ["show", id, ...executionFlags]);
+    case "thread":
+      return [["show", String(d.id), "--include-comments", ...executionFlags]];
     case "find":
       return [
         [
           String(d.view),
-          ...flags(d, { parent: "--parent", assignee: "--assignee", status: "--status" }),
+          ...flags(d, {
+            parent: "--parent",
+            assignee: "--assignee",
+            status: "--status",
+            priority: "--priority",
+            type: "--type",
+          }),
           ...(d.labels ? ["--label", (d.labels as string[]).join(",")] : []),
           ...(d.view === "blocked" ? [] : ["--limit", String(Number(d.limit ?? 20) + 1)]),
           ...executionFlags,
@@ -328,6 +378,8 @@ function argv(operation: Operation, d: Data, actor?: string): string[][] {
       return [["unclaim", String(d.id), "--if-assignee", String(actor), ...executionFlags]];
     case "note":
       return [["update", String(d.id), "--append-notes", String(d.text), ...executionFlags]];
+    case "addDependency":
+      return [["dep", "add", String(d.id), String(d.dependsOn), "--type", String(d.type), ...executionFlags]];
     case "comment":
       return [["comments", "add", String(d.id), "--author", String(actor), ...executionFlags, "--", String(d.text)]];
     case "update": {
@@ -349,7 +401,8 @@ function argv(operation: Operation, d: Data, actor?: string): string[][] {
       ];
     }
     case "close":
-      return [["close", String(d.id), "--reason", String(d.reason), ...executionFlags]];
+    case "reopen":
+      return [[operation, String(d.id), `--reason=${String(d.reason)}`, ...executionFlags]];
     case "create":
       return [
         [
@@ -485,6 +538,56 @@ function decodeEdges(d: Data, value: unknown): Partial<ContinuityResult> {
 }
 
 /**
+ * Validate native timestamps without normalizing the value reported with the comment.
+ * @param value - Untrusted comment timestamp, including its timezone.
+ */
+function isCommentTimestamp(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) ||
+    !Number.isFinite(Date.parse(value))
+  )
+    return false;
+  // Date.parse can accept an out-of-range day by rolling it into the next month.
+  return new Date(value.slice(0, 10)).getUTCDate() === Number(value.slice(8, 10));
+}
+
+/**
+ * Match the resolved issue before checking comment count and projecting the validated rows.
+ * Matching the count only establishes consistency within this reply.
+ * @param requestedID - Full issue ID submitted for the native show call.
+ * @param value - Untrusted parsed show response.
+ * @throws If the reply cannot establish a consistent discussion for the requested issue.
+ */
+function decodeThread(requestedID: string, value: unknown): Partial<ContinuityResult> {
+  if (!Array.isArray(value) || value.length !== 1) return fail();
+  const issue: unknown = value[0];
+  if (!record(issue) || issue.id !== requestedID) return fail();
+  if (issue.comments_omitted || issue.comments_truncated || issue.truncated) return fail();
+
+  const { comment_count: count, comments: rows } = issue;
+  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) return fail();
+  if (count === 0 && !Object.hasOwn(issue, "comments")) return { status: "acknowledged", comments: [], complete: null };
+  if (!Array.isArray(rows) || rows.length !== count) return fail();
+
+  const comments = rows.map((row: unknown) => {
+    if (!record(row)) return fail();
+    const { id, issue_id, author, created_at, text } = row;
+    if (
+      issue_id !== requestedID ||
+      typeof author !== "string" ||
+      !author.trim() ||
+      typeof text !== "string" ||
+      !isCommentTimestamp(created_at) ||
+      (id !== undefined && (typeof id !== "string" || id.length > 64_000 || !TOKEN_PATTERN.test(id)))
+    )
+      return fail();
+    return { ...(id === undefined ? {} : { id }), issue_id, author, created_at, text };
+  });
+  return { status: "acknowledged", comments, complete: null };
+}
+
+/**
  * Acknowledge only a native comment whose target, author and literal text match the request.
  *
  * @param d - Validated comment request.
@@ -525,6 +628,19 @@ function normalize(operation: Operation, d: Data, stdout: string, actor: string)
       return decodeFind(d, value);
     case "edges":
       return decodeEdges(d, value);
+    case "thread":
+      return decodeThread(String(d.id), value);
+    case "addDependency":
+      if (
+        !record(value) ||
+        value.schema_version !== 1 ||
+        value.status !== "added" ||
+        value.issue_id !== d.id ||
+        value.depends_on_id !== d.dependsOn ||
+        value.type !== d.type
+      )
+        return fail();
+      return { status: "acknowledged", reference: String(d.id) };
     case "comment":
       return decodeComment(d, value, actor);
     case "memories": {
@@ -580,7 +696,10 @@ function normalize(operation: Operation, d: Data, stdout: string, actor: string)
  * @throws If the row does not establish the requested identity or effect.
  */
 function decodeIssueReply(
-  operation: Exclude<Operation, "find" | "edges" | "memories" | "recall" | "remember" | "comment">,
+  operation: Exclude<
+    Operation,
+    "find" | "thread" | "edges" | "memories" | "recall" | "remember" | "comment" | "addDependency"
+  >,
   d: Data,
   value: unknown,
   actor: string,
@@ -605,7 +724,10 @@ function decodeIssueReply(
       if (typeof row.notes !== "string" || !row.notes.endsWith(String(d.text))) return fail();
       break;
     case "close":
-      if (row.status !== "closed") return fail();
+      if (row.status !== "closed" || row.close_reason !== d.reason) return fail();
+      break;
+    case "reopen":
+      if (row.status !== "open") return fail();
       break;
     case "create":
       if (row.title !== d.title || row.issue_type !== d.type || row.priority !== d.priority || row.assignee)
@@ -635,7 +757,18 @@ function decodeIssueReply(
   return { status: "acknowledged", reference: row.id, issue: row };
 }
 const OPERATIONS: OperationDefinition[] = (Object.keys(inputs) as Operation[]).map((name) => {
-  const write = ["claim", "release", "note", "comment", "update", "close", "create", "remember"].includes(name);
+  const write = [
+    "claim",
+    "release",
+    "note",
+    "comment",
+    "update",
+    "close",
+    "reopen",
+    "addDependency",
+    "create",
+    "remember",
+  ].includes(name);
   return {
     name,
     write,
@@ -746,10 +879,24 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
 
   return OPERATIONS.map((definition): Info => {
     const operation = definition.name;
+    const transition = operation === "close" || operation === "reopen";
+    const uncertainty =
+      operation === "close"
+        ? "The Beads CLI did not acknowledge closure with the requested reason. Check the issue and event history with separate permission before considering another write."
+        : REOPEN_UNCERTAIN_DETAIL;
     return {
       name: operation,
       options: { namespace: "beads", permission: "shell", codemode: true },
-      description: `Beads ${operation}: fixed permissioned operation. No new saved grant; ask may prompt again.`,
+      description:
+        operation === "addDependency"
+          ? "Add one directed link by full IDs. For blocks, id depends on dependsOn. One approval covers both reads and the write. Acknowledgement does not imply a new link."
+          : operation === "thread"
+            ? "Read one Beads issue's discussion by full ID to recover submission evidence such as the submitted revision. Returns comments with author, time and any comment ID. Requires separate permission. Completeness is unknown."
+            : operation === "reopen"
+              ? "Reopen one closed issue by full ID with a required literal reason. Authorizes a status check and the native reopen. Assignment stays with the prior assignee."
+              : operation === "close"
+                ? "Close one issue by full ID with a required literal reason. Authorizes a status check and native close; already closed issues are refused."
+                : `Beads ${operation}: fixed permissioned operation. No new saved grant; ask may prompt again.`,
       input: definition.input,
       output: definition.output,
       /**
@@ -767,7 +914,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         const target =
           operation === "get"
             ? (data.ids as string[])
-            : operation === "find" || operation === "create" || operation === "memories"
+            : operation === "find" ||
+                operation === "create" ||
+                operation === "memories" ||
+                operation === "addDependency"
               ? { ...data }
               : String(data.id ?? data.key);
         const base = { operation, target, ...(write ? { actor } : {}) };
@@ -837,13 +987,18 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         await assertGuard();
         await assertPermission("shell", commands.map(shellResource));
         /**
-         * Preserve the original failure unless a recall exit of 1 proves the requested key is missing.
+         * Classify CLI failures, redacting payloads for discussion and status transitions.
+         * A recall exit of 1 can still establish that the requested key is missing.
          *
-         * @param error - Expected invocation or reply failure used for the fallback diagnostic.
+         * @param error - Expected invocation or reply failure.
          */
         function commandFailure(
           error: PrimeProcessError | PrimeTimeoutError | CliReplyError,
         ): Partial<ContinuityResult> {
+          // Either stream or a JSON parser diagnostic may contain issue fields and comment text.
+          if (operation === "thread")
+            return { status: "failed", detail: "The Beads CLI did not return a usable discussion" };
+          if (transition) return { status: "uncertain", detail: uncertainty };
           const failure = {
             status: failureStatus(operation, write, error, data.id),
             detail: failureDetail(error),
@@ -876,6 +1031,32 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           }
         }
 
+        /**
+         * Check issue identity and transition eligibility using the exact-ID show reply contract.
+         * @param args Approved read arguments.
+         * @returns A failure detail when the read cannot establish a matching eligible issue.
+         */
+        async function issuePreflightFailure(args: readonly string[]): Promise<string | undefined> {
+          try {
+            const stdout = await bd(directory, args, options);
+            signal.throwIfAborted();
+            const { issue } = decodeIssueReply("get", { id: args[1] }, parseCliJson(stdout), actor);
+            if (!issue) return "Issue preflight could not verify the exact requested ID.";
+            if (!transition) return undefined;
+            if (operation === "close") {
+              if (typeof issue.status !== "string" || !issue.status.trim())
+                return "Close preflight could not establish issue status.";
+              return issue.status === "closed" ? "The requested issue is already closed." : undefined;
+            }
+            if (issue.status === "closed") return undefined;
+            return "Reopen requires the requested issue to be closed. The preflight did not establish a closed state.";
+          } catch (error) {
+            signal.throwIfAborted();
+            if (!isExpectedCliFailure(error)) throw error;
+            return "Issue preflight did not return one usable issue with the exact requested ID.";
+          }
+        }
+
         const issues: Record<string, Record<string, unknown>> = {};
         const failed: Array<{ id: string; detail: string }> = [];
         let result: ContinuityResult = { ...base, status: "failed", detail: "No CLI result" };
@@ -887,6 +1068,12 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             throw new Error("Invocation directory changed during approval");
           if (executorActor(context) !== actor) throw new Error("Executor changed before spawn");
           signal.throwIfAborted();
+          if ((write || operation === "edges") && args[0] === "show") {
+            const detail = await issuePreflightFailure(args);
+            if (detail === undefined) continue;
+            const output: ContinuityResult = { ...base, status: "failed", detail };
+            return { output, content: JSON.stringify(output) };
+          }
           const item = operation === "get" ? { id: args[1] } : data;
           try {
             const outcome = await runCommand(args, item);
@@ -896,7 +1083,11 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           } catch (error) {
             // An adapter fault can obscure a landed write. A failed native spawn proves there was no child.
             if (write && !(error instanceof PrimeLaunchError))
-              notify({ ...base, status: "uncertain", detail: failureDetail(error) });
+              notify({
+                ...base,
+                status: "uncertain",
+                detail: transition ? uncertainty : failureDetail(error),
+              });
             signal.throwIfAborted();
             throw error;
           }
@@ -926,7 +1117,6 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
               .join("; ");
           }
         }
-        // Sole write acknowledgement; outer execute must not duplicate it.
         notify(result);
         signal.throwIfAborted();
         return { output: result, content: JSON.stringify(result) };

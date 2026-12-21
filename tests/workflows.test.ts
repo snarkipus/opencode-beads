@@ -104,7 +104,9 @@ describe("WORKFLOWS catalog", () => {
 
 describe("createBeadsCommands submission", () => {
   test.each([
-    ["comments", /thread/, /bd comments/],
+    ["comments", /thread/, /typed `thread`[\s\S]*full issue ID[\s\S]*bd show .*--include-comments/],
+    ["reopen", /typed beads\.reopen[\s\S]*full issue ID[\s\S]*literal reason/, /bd history <id> --events/],
+    ["dep", /Stop on type-specific removal/, /bd dep unrelate[\s\S]*blocks[\s\S]*bd dep remove/],
     ["decision", /supersession/, /--type decision/],
     ["search", /description/, /--notes-contains/],
     ["show", /discussion/, /--include-comments[\s\S]*authors and timestamps/],

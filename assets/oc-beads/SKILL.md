@@ -36,6 +36,14 @@ On failure or denial, report the outcome and stop dependent work without
 automatic retry or fallback. Honor explicit Stop/Cancel.
 Follow [code-mode composition](resources/CODE_MODE.md) for bounded reads,
 projection, ordered writes, completeness, uncertainty and decline/Stop semantics.
+When a review needs evidence recorded in issue discussion, discover `thread`
+in the `beads` namespace and use the full issue ID. Cite the matching comment
+with its author, timestamp and native comment ID when supplied.
+For an authorized reasoned reopening, discover `reopen` and supply one full
+issue ID and the literal reason. Use `get` for current state and `update` for
+ordinary field changes. Assignment is a separate action. Follow the
+reopening guidance in `CODE_MODE.md`
+when the outcome is uncertain.
 
 ## Command purposes
 
@@ -78,6 +86,9 @@ WORKTREES only for relevant worktree context.
 ## Work within the assigned scope
 
 - Read the relevant issue and its dependencies before changing tracked state.
+- Before removing links, read [dependency guidance](resources/DEPENDENCIES.md).
+  Never use `bd dep unrelate` as a shortcut; it can delete blockers. Stop if
+  the CLI cannot enforce the requested relationship type at removal.
 - An assignment to one specific item is an exact assignment: finish that item,
   report the outcome, and stop. Continue across a batch only when the user or
   repository instructions explicitly authorize that batch or goal. Discovering
