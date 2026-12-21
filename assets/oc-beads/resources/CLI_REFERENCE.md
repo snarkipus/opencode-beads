@@ -74,7 +74,9 @@ report it without inventing a remote, changing configuration, passing `--yes`,
 adopting, provisioning or repairing. Explicit adoption is a distinct user request,
 never inferred from sync; no adoption machinery is supplied here.
 
-Report actual results, including failed/partial/conflicting/uncertain outcomes.
+Check the reported outcome, not just the exit code: `no-remote` with
+`pushed: false` can exit zero without syncing. On a conflict or stuck working
+set, stop and report the diagnostic. Report failed, partial or uncertain results.
 Do not force a side or add a manual pull/push/retry repair loop. The installed
 Beads CLI owns its internal synchronization and consistency semantics. Help text
 alone and a requested operation are not evidence that synchronization succeeded.
@@ -83,7 +85,13 @@ alone and a requested operation are not evidence that synchronization succeeded.
 
 Audit retrieves requested evidence for a target/query or records supplied scoped
 evidence at its established destination. Discover supported audit syntax; do not
-collect transcripts or invent evidence. Show retrieves the requested IDs' actual
+collect transcripts or invent evidence. If logging is disabled, stop the write
+and report the blocker. Enabling it through configuration or environment variables
+requires an explicit opt-in. `bd audit label` appends a linked audit record. Issue
+labels are managed separately. Treat audit visibility and propagation as unknown
+unless verified.
+
+Show retrieves the requested IDs' actual
 fields, notes, acceptance and dependencies without mutation.
 
 Simple search can match titles and IDs but miss other fields. For a description
@@ -116,9 +124,16 @@ for failures; unknown syntax is a limitation rather than invented CLI flags.
 
 Init and quickstart deliver a usable human-directed guide with current installed
 help, relevant project context and concrete next steps/side effects. They do not
-initialize a store automatically. Template discovers actual available formulas or
-protos through supported commands and optionally inspects a named entry; discovery
-does not authorize instantiation. Report actual entries or unavailability.
+initialize a store automatically.
+
+`bd init` can auto-commit `.beads` files and the root `.gitignore` even with
+`--skip-hooks --skip-agents`. Before running it, confirm authority to commit,
+verify a clean working tree and index, and record `HEAD` if it exists. Afterward,
+check `git status` and inspect the diff of any new commit, even if status is clean.
+
+Template discovers actual available formulas or protos through supported commands
+and optionally inspects a named entry; discovery does not authorize instantiation.
+Report actual entries or unavailability.
 Use the established project home for ordinary decisions. For explicit structured
 Beads requests see [decision records](INTEGRATION_PATTERNS.md). Do not invent a
 native command or create an extra issue, specification or document. Bare workflow delivers
