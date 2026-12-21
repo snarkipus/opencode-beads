@@ -8,6 +8,14 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## Plugin 2.7.0
+
+Host admission is unchanged from plugin 2.6.5. The host checks below are inherited.
+On Linux, the packaged workflow guidance from [the pre-bump source](https://github.com/snarkipus/opencode-beads/commit/a3e99013f40c72526984a5b178b31eaab8b16ac0)
+was sampled on OpenCode 2.6.5 with Beads 1.3.4 and GPT-6.2 Sol for init, sync,
+audit, compact and restore. These were guidance checks, not administrative writes
+or a new qualification of every supported host.
+
 ## OpenCode 2.6.6 native qualification
 
 Plugin 2.6.4 skipped registration on OpenCode 2.6.6. A local copy adding only that host (SHA-256 `20bbb3d5603bc712a0f450be9fa07f5d406b48b7403f3dbc8a4df5ccc85aae4a`) registered 30 commands, 13 typed operations, the skill and the task agent. Checks used the official Linux x64 host, disposable embedded Beads 1.3.4 stores and a scripted loopback provider, not live models.
