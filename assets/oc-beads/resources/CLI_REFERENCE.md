@@ -124,9 +124,16 @@ for failures; unknown syntax is a limitation rather than invented CLI flags.
 
 Init and quickstart deliver a usable human-directed guide with current installed
 help, relevant project context and concrete next steps/side effects. They do not
-initialize a store automatically. Template discovers actual available formulas or
-protos through supported commands and optionally inspects a named entry; discovery
-does not authorize instantiation. Report actual entries or unavailability.
+initialize a store automatically.
+
+`bd init` can auto-commit `.beads` files and the root `.gitignore` even with
+`--skip-hooks --skip-agents`. Before running it, confirm authority to commit,
+verify a clean working tree and index, and record `HEAD` if it exists. Afterward,
+check `git status` and inspect the diff of any new commit, even if status is clean.
+
+Template discovers actual available formulas or protos through supported commands
+and optionally inspects a named entry; discovery does not authorize instantiation.
+Report actual entries or unavailability.
 Use the established project home for ordinary decisions. For explicit structured
 Beads requests see [decision records](INTEGRATION_PATTERNS.md). Do not invent a
 native command or create an extra issue, specification or document. Bare workflow delivers
