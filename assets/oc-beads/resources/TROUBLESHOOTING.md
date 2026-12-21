@@ -29,7 +29,11 @@ bounded authority and does not need another generic approval. Clarify missing
 scope, targets or consequential choices; preserve actual host/project restrictions
 and inspect applicable installed help before action.
 
-Prefer the agent-driven analyze/apply path. `--auto` sends issue content to an
+Prefer the agent-driven analyze/apply path. `--analyze` may return plain text
+even with `--json`. If embedded mode refuses `--apply`, stop and report the
+refusal. Never substitute `bd compact`.
+
+`--auto` sends issue content to an
 external AI provider; `--dolt` performs storage garbage collection rather than
 semantic summarization. These modes each require separate explicit authority;
 ordinary compact approval selects neither. Always supply explicit `--actor`

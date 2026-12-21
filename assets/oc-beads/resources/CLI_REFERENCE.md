@@ -74,7 +74,9 @@ report it without inventing a remote, changing configuration, passing `--yes`,
 adopting, provisioning or repairing. Explicit adoption is a distinct user request,
 never inferred from sync; no adoption machinery is supplied here.
 
-Report actual results, including failed/partial/conflicting/uncertain outcomes.
+Check the reported outcome, not just the exit code: `no-remote` with
+`pushed: false` can exit zero without syncing. On a conflict or stuck working
+set, stop and report the diagnostic. Report failed, partial or uncertain results.
 Do not force a side or add a manual pull/push/retry repair loop. The installed
 Beads CLI owns its internal synchronization and consistency semantics. Help text
 alone and a requested operation are not evidence that synchronization succeeded.
@@ -83,7 +85,13 @@ alone and a requested operation are not evidence that synchronization succeeded.
 
 Audit retrieves requested evidence for a target/query or records supplied scoped
 evidence at its established destination. Discover supported audit syntax; do not
-collect transcripts or invent evidence. Show retrieves the requested IDs' actual
+collect transcripts or invent evidence. If logging is disabled, stop the write
+and report the blocker. Enabling it through configuration or environment variables
+requires an explicit opt-in. `bd audit label` appends a linked audit record. Issue
+labels are managed separately. Treat audit visibility and propagation as unknown
+unless verified.
+
+Show retrieves the requested IDs' actual
 fields, notes, acceptance and dependencies without mutation.
 
 Simple search can match titles and IDs but miss other fields. For a description
