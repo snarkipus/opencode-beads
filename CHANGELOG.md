@@ -18,6 +18,14 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.7.0]
+
+### Changed
+
+- Reuse the guarded `bd prime` snapshot during ordinary work and refresh it at recovery boundaries. Invoke `/oc-beads:prime` without arguments to request a refresh. Check current task and memory state before relying on the snapshot.
+- Improve guidance for finding issue discussions, recording decisions, and checking the scope and effects of deletion, import, export and prefix changes.
+- Warn before `bd init` can create a Git commit, even when skipping hooks and agent files. Check reported sync outcomes, respect disabled audit logging and distinguish semantic issue compaction and restore from Dolt history operations.
+
 ## [2.6.5]
 
 ### Changed
@@ -562,7 +570,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.6.5...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.7.0
 [2.6.5]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.5
 [2.6.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.4
 [2.6.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.3
