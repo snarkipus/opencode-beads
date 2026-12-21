@@ -269,6 +269,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
         captureDiagnostics,
         deps.workflowAssets?.skillPath,
         abort.signal,
+        controller.invalidate,
       );
       let existing: string[];
       try {
@@ -347,10 +348,9 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
             return;
           // A subagent return can acknowledge a launch before any child report exists.
           if (event.tool === "subagent") {
-            controller.invalidate(event.sessionID);
             recoveryCues.set(
               event.sessionID,
-              "A subagent call finished; it may only acknowledge launch or follow-up. Reconcile actual reports or results, scope, attempts, validation, durable references and incomplete work before relying on completion or proceeding within the existing authorization.",
+              "A subagent call finished; it may only acknowledge launch or follow-up. Reconcile actual reports or results, scope, attempts, validation, durable references and incomplete work with current relevant task and knowledge reads before reliance. Disclose any readback gap and stay within the existing authorization.",
             );
           }
         }),
@@ -550,11 +550,12 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
   }
 
   /**
-   * Restore workflow instructions and carry known Beads state into compaction.
+   * Retire prime before reading workflow history and carry known Beads state into compaction.
    * @param event Native hook payload receiving transient context.
    */
   async function provideCompactionContext(event: SessionContext): Promise<void> {
     if (abort.signal.aborted) return;
+    controller.invalidate(event.sessionID);
     const snapshotGeneration = beginWorkflowSnapshotRead(event.sessionID);
     if (ctx.session.get) {
       try {
@@ -596,8 +597,8 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     const write = ["claim", "release", "note", "comment", "update", "close", "create", "remember"].includes(
       result.operation,
     );
-    // Full prime can depend on issue state. 7.1 does not establish safe narrowing.
-    if (write && result.status !== "not-claimed") controller.invalidateAll();
+    // Supported default full-prime output includes memories. The CLI contract tracks whether issue writes change it.
+    if (result.operation === "remember") controller.invalidateAll();
     const values = references.get(sessionID) ?? new Set<string>();
     const recordKind = ["remember", "recall", "memories"].includes(result.operation) ? "memory" : "task";
     if (["acknowledged", "found", "landed-uncommitted"].includes(result.status)) {
@@ -633,7 +634,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
     }
   }
 
-  /** Invalidate caches and retain recovery evidence. The awaited hooks own request and summary publication. */
+  /** Retire moved, deleted or forked session state and retain observed recovery gaps. */
   async function observeLifecycle(): Promise<void> {
     try {
       for await (const event of ctx.event.subscribe({ signal: abort.signal })) {
@@ -645,36 +646,22 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
           forgetSession(sessionID);
         } else if (
           contextRecipients.has(sessionID) &&
-          [
-            "session.compaction.started",
-            "session.compaction.ended",
-            "session.compaction.failed",
-            "session.execution.started",
-            "session.execution.interrupted",
-            "session.execution.failed",
-            "session.model.selected",
-            "session.agent.selected",
-          ].includes(String(type))
+          (type === "session.execution.interrupted" ||
+            type === "session.execution.failed" ||
+            type === "session.compaction.failed")
         ) {
-          controller.invalidate(sessionID);
           recoveryCues.set(
             sessionID,
             "Recovery requires current task state and relevant memory: re-read attempts, decisions, blockers and the next authorized action. Cached absence is not proof of absence; preserve any guard hold.",
           );
-          if (
-            type === "session.execution.interrupted" ||
-            type === "session.execution.failed" ||
-            type === "session.compaction.failed"
-          ) {
-            recordGap(
-              sessionID,
-              "Execution or compaction stopped; no final checkpoint is guaranteed. Recover from earlier acknowledged records.",
-            );
-          }
+          recordGap(
+            sessionID,
+            "Execution or compaction stopped; no final checkpoint is guaranteed. Recover from earlier acknowledged records.",
+          );
         }
       }
     } catch {
-      // The stream ends on cleanup; lost events only delay a cache refresh.
+      // The stream ends on cleanup. Compaction retirement is owned by the awaited hook.
     }
   }
 

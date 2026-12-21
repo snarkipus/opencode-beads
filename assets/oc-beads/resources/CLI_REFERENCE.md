@@ -27,7 +27,11 @@ issue-database overview using `bd status` (alias `bd stats`). The package's old
 status command is removed without an alias; user-owned old-name overrides remain
 untouched and are not migrated.
 
-Init guides human onboarding; prime uses supplied context or a guarded refresh;
+Bare `/oc-beads:prime` requests a guarded refresh on the next eligible request.
+Nonblank details remain conversational. Read current relevant records when you
+need live state, and disclose any readback gap.
+
+Init guides human onboarding;
 version reports installed versions and qualification limits; decision records
 rationale; template discovers formulas; workflow guides authorized work/recovery.
 Do not manufacture native decision, template or workflow commands. Quickstart

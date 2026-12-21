@@ -50,7 +50,7 @@ Plugin options use the object form:
 | `terra` | `false` | Also register the `beads-task-agent-terra` profile. |
 | `stealth` | `false` | Add `--stealth` to `bd prime` (no git operations in the session-close protocol), like `bd setup claude --stealth`. `bd config set no-git-ops true` is the project-level equivalent. |
 | `taskAgentSteps` | `100` | Interruption cap on task-agent steps per invocation. `0` removes the cap; neither value changes authorized scope or establishes completion. |
-| `refreshAfterIdleMinutes` | `30` | Re-run `bd prime` when a session resumes after this much inactivity, as Claude Code does on resume. `0` disables idle refresh. |
+| `refreshAfterIdleMinutes` | `30` | Refresh on the next eligible request when the gap since the snapshot's last use exceeds this many minutes. `0` disables only idle refresh. |
 | `autoMigrate` | ignored | Deprecated compatibility option. Both `true` and `false` are accepted and ignored without warnings; native Beads owns store behavior. |
 
 ## Upgrading
@@ -89,7 +89,9 @@ If you already ran `bd setup opencode`, `bd setup opencode --remove` deletes the
 
 ## Context injection
 
-The plugin runs `bd prime --full` in the project directory and attaches its output to each model request through OpenCode's session context hook. Guarded prime is cached per session, while actor and request-capability guidance is rendered for each request. Prime runs again after compaction, when a session resumes after `refreshAfterIdleMinutes` of inactivity, and when the plugin reloads. Steady work keeps the same text, which keeps provider prompt caches warm. Attached context is not stored in the conversation, so compaction cannot drop it. `--full` matters: without it, `bd` switches to brief MCP reminders whenever Claude Code's settings list a Beads MCP server, and OpenCode has no Beads MCP tool.
+OpenCode's context hook attaches guarded `bd prime --full` output on eligible model requests. The plugin reuses the snapshot during ordinary work in the same workspace, session and audience, and renders actor and capability guidance for each request. The first eligible use, including after reload, needs a guarded load. The awaited compaction hook retires the session's snapshot so the next eligible use loads it again. An idle refresh happens on demand when the gap between eligible uses exceeds `refreshAfterIdleMinutes`, even within one execution. `--full` keeps the CLI workflow available when Claude Code's settings would otherwise make `bd` emit brief MCP reminders.
+
+A potentially landed typed `remember` retires cached snapshots for the plugin location, including an uncertain or landed-but-uncommitted result. Typed issue writes reuse prime and retain their own readback and uncertainty handling. External edits can remain invisible during continuous work. Use [bare prime](#workflows-and-commands) to request a fresh snapshot. Before relying on current issue or memory state, read the relevant records under existing permissions or disclose the gap. Full prime can contain a limited selection of memories.
 
 While prime is attached, two bd-managed `AGENTS.md` blocks only repeat it: the full-profile section `bd setup opencode` writes and the Codex section `bd init` writes. The plugin replaces those marked blocks in the outgoing request with a one-line pointer. Your `AGENTS.md` file and any text outside those markers are not changed, and nothing is replaced when prime is withheld or unavailable.
 
@@ -115,7 +117,9 @@ The old `autoMigrate` feature is obsolete: existing true/false values are ignore
 
 ## Workflows and commands
 
-The plugin registers 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics` through ordinary native command registration. The commands are workflow prompts, not exact CLI aliases: init guides human onboarding, prime reuses context or requests a guarded refresh, version reports installed versions and qualification limits, decision records rationale, template discovers formulas, and workflow guides authorized work and recovery. These purposes do not imply native `bd decision`, `bd template` or `bd workflow` commands. You can also load the canonical `beads` skill or use the `bd` CLI and its [CLI reference](https://beads.gascity.com/cli-reference/index) directly.
+The plugin registers 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics` through ordinary native command registration. They are workflow prompts. Init guides human onboarding, version reports installed versions and qualification limits, decision records rationale, template discovers formulas, and workflow guides authorized work and recovery. These purposes do not imply native `bd decision`, `bd template` or `bd workflow` commands. You can also load the canonical `beads` skill or use the `bd` CLI and its [CLI reference](https://beads.gascity.com/cli-reference/index) directly.
+
+**Prime.** Invoke `/oc-beads:prime` without details to request a guarded refresh on the session's next eligible context load. Whitespace-only details count as bare. The registered callback retires the snapshot and submits one native prompt. Any nonblank details, including `help`, `refresh` and `refresh now`, are conversational. A chat lookalike or replayed invocation leaves the ordinary refresh rules in effect. With queued or steered delivery, another eligible request can use the refresh first.
 
 **Command invocation:** an invocation itself requests the advertised bounded operation, including bare `/oc-beads:sync`. With sufficient inputs the agent uses permissioned tools and reports the actual outcome; `/oc-beads:sync explain` explains without syncing, and missing required inputs prompt focused clarification. Ordinary sync uses existing configuration and `--no-adopt`; a missing remote blocks without setup/adoption. Host permissions, project restrictions, actor identity, explicit modes and parent acceptance still apply. Guide/report commands produce their advertised artifact. This action-contract correction starts with beta.3; earlier beta artifacts do not contain this correction.
 

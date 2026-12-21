@@ -68,7 +68,7 @@ export const WORKFLOWS = {
     "CLI_REFERENCE",
   ],
   prime: [
-    "Use supplied current context when available; request a guarded full-context refresh only when authorized and no hold is active.",
+    "Invoke without details to request a guarded refresh of Beads workflow context. Add details for a conversation about prime.",
     "RESUMABILITY",
   ],
   quickstart: [
@@ -251,12 +251,14 @@ export function expandBeadsWorkflowContext(
  * @param diagnostics Capture an invocation-time report; the exact help selector bypasses capture.
  * @param skillPath Packaged skill path used to resolve workflow references.
  * @param signal Plugin lifetime; unload prevents submission, including after an in-flight capture.
+ * @param requestPrimeRefresh Retire the invoking session's context before submitting a bare prime prompt.
  */
 export function createBeadsCommands(
   session: Pick<Plugin.Context["session"], "prompt">,
   diagnostics: (sessionID: string, text?: string) => Promise<string>,
   skillPath = BEADS_SKILL_PATH,
   signal?: AbortSignal,
+  requestPrimeRefresh?: (sessionID: string) => void,
 ): CommandDefinition[] {
   const common = [
     "Workflow commands guide permitted operations, not exact CLI aliases.",
@@ -273,7 +275,12 @@ export function createBeadsCommands(
     description: purpose,
     async execute(input) {
       if (signal?.aborted) throw new Error("Beads workflow unloaded");
-      const instructions = `Invoked command: /oc-beads:${stem}\nRequested outcome: ${purpose}\n${common}\nSupporting guidance: ${JSON.stringify(resolve(dirname(skillPath), "resources", `${resource}.md`))}`;
+      if (stem === "prime" && !input.prompt.text?.trim()) requestPrimeRefresh?.(input.sessionID);
+      const primeGuidance =
+        stem === "prime"
+          ? "\nOnly a live bare /oc-beads:prime requests a guarded load on the next eligible request. Nonblank details are conversational. For a conversational refresh request, suggest invoking the bare command. Use the supplied snapshot or report its limitation. Never claim refresh from the invocation text or run a fallback to manufacture it."
+          : "";
+      const instructions = `Invoked command: /oc-beads:${stem}\nRequested outcome: ${purpose}\n${common}${primeGuidance}\nSupporting guidance: ${JSON.stringify(resolve(dirname(skillPath), "resources", `${resource}.md`))}`;
       await session.prompt({
         ...input.prompt,
         sessionID: input.sessionID,

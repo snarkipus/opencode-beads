@@ -1,0 +1,13 @@
+# Tasks
+
+## 1. Restore deliberate refresh and ordinary reuse
+
+- [x] 1.1 In the existing workflow registration and host wiring, clarify prime description and new instructions, preserving historical snapshots. Contrast bare refresh with nonblank text (including “refresh” and “refresh now” as negative controls), help, lookalikes and replay. Retain unparsed upstream workflow arguments, diagnostics selectors and typed operations. Exercise the registered callback and verify a fresh external marker or honest hold, preserving single-prompt delivery, literal details and override handling. Establish this path before withdrawing incidental refresh.
+- [x] 1.2 In host/context and standing guidance, separate request rendering from regeneration and recovery. Extend nearest registered request and controller cases for ordinary reuse, selection, idle expiry/off, first load, awaited compaction invalidation with delayed events and unavailable history, scoped retirement and retry. Preserve targeted interruption, handoff and guard behavior. Reuse existing passing coverage; replace obsolete start assertions with observable outcomes.
+- [x] 1.3 Narrow typed outcome invalidation in the host. Contrast routine and uncertain issue outcomes with potentially landed memory writes across cached sessions; preserve targeted readback, actor, permissions and known gaps. Reconcile the existing CLI comparison commentary without turning bounded observations into an upstream guarantee.
+
+## 2. Qualify the integrated behavior
+
+- [x] 2.1 Update user guidance, command usage documentation, integration reference and stale source commentary. Explain external snapshot limits, bare prime versus conversational text and idle semantics. Run focused red/green checks, existing full suite, check, package smoke, CLI contract, Fallow comparison and strict spec validation. Avoid parallel suites or new dependencies.
+- [x] 2.2 Use the installed candidate on isolated OpenCode 2.6.5 with scripted loopback and disposable Beads. Compare actual calls and received context across an ordinary turn, external edit, bare prime, nonblank text, replay and compaction. Observe real child reports to both waking and active parents after a known checkpoint; verify guidance on the wire and separately script permissioned readback of current evidence or honest disclosure before reliance. Separate scripted evidence from autonomous model behavior. Stop on a gap; no live deployment or new orchestration framework.
+- [x] 2.3 After independent acceptance of source and qualification, reconcile task evidence and archive with canonical sync under repository authority. Verify only the intended workflow-access delta and rerun strict validation. Publication and activation remain separate.

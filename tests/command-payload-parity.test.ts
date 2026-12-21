@@ -7,7 +7,7 @@ import { createBeadsCommands, WORKFLOWS } from "../src/workflows";
 import baseline from "./fixtures/non-sync-command-baseline.json";
 
 describe("historical command payload parity", () => {
-  test("all 29 historical non-sync payload digests preserve descriptions, instructions and diagnostics", async () => {
+  test("non-sync command payloads preserve historical digests outside approved changes", async () => {
     const prompt = mock(async (_input: unknown) => ({}) as Awaited<ReturnType<Plugin.Context["session"]["prompt"]>>);
     const actual: Record<string, string> = {};
     for (const c of createBeadsCommands(
@@ -70,6 +70,7 @@ describe("historical command payload parity", () => {
     expect(actual).toEqual({
       ...baseline.commands,
       "oc-beads:diagnostics": "8f85945c394e5c7548195ac9eb5303dacbbadc3230091c81534f1e5d1e3c390c",
+      "oc-beads:prime": "df9cd7ed3cb5cb8d9ee93d5c0cf541714b049f843847f9ae78db3b15c3860fba",
       "oc-beads:update": "b4f6a0e8b2729bab4361a6252a86217eac825b6c66f2db8d3dcc0f1803de7b25",
     });
   });

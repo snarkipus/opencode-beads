@@ -18,7 +18,9 @@ operation. The project's specification system (for example OpenSpec, when used)
 records intended behavior; project documents retain detailed rationale and
 evidence; Beads records execution, assignment, and acceptance.
 
-Use the current Beads context when the host provides it. If it is absent, retrieve
+Use the Beads workflow snapshot when the host provides it. Read relevant current
+task and memory records under existing permissions before relying on them, and
+disclose any readback gap. External edits can outlive the snapshot. If it is absent, retrieve
 current workflow context through the permissioned CLI only when that operation is
 authorized and no hold is active. Distinguish context that is missing, failed to
 load, or deliberately withheld. An explicit authority or permission hold is a stop signal;
@@ -53,8 +55,11 @@ for the operation just requested. Host permissions, repository restrictions, hol
 actual executor actor, parent acceptance and explicit apply/mode choices still apply.
 Literal details and attachments remain data; do not interpolate them into shell.
 
-Broader workflows retain their purposes: init guides human onboarding, prime uses
-current context or a guarded refresh, version reports installed versions and
+Bare `/oc-beads:prime` requests a guarded refresh on the next eligible request.
+Treat nonblank details as conversation. Suggest the bare command for a
+conversational request to refresh the snapshot.
+
+Init guides human onboarding, version reports installed versions and
 qualification limits, decision records rationale, template discovers formulas,
 and workflow guides authorized work/recovery. They do not invent absent native
 commands. Quickstart uses installed `bd quickstart` help and authorized context.

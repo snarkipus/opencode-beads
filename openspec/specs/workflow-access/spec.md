@@ -298,8 +298,9 @@ The integration SHALL render actual executor identity and request capabilities, 
 #### Scenario: A write changes cached state
 
 - **WHEN** a memory write may have landed, external state changes, or recovery needs current knowledge
-- **THEN** relevant location context is refreshed or its uncertainty reported
-- **AND** issue-write prime refresh is retained until supported prime content is verified independent of issue state
+- **THEN** a potentially landed typed memory write invalidates affected snapshots before reuse, including an uncertain or landed-but-uncommitted outcome
+- **AND** issue operations alone do not invalidate prime, even if the issue outcome is uncertain
+- **AND** guidance identifies injected memory as a possibly stale snapshot; for external changes or recovery the plugin instructs the agent to obtain current relevant state under existing permissions before reliance or report the gap, never inferring absence from the snapshot
 - **AND** acknowledged writes avoid redundant generic recovery cues, while uncertain results preserve targeted readback needs
 
 #### Scenario: Actor or capabilities change
@@ -324,13 +325,13 @@ The integration SHALL render actual executor identity and request capabilities, 
 
 ### Requirement: Compact workflow history with effective instructions
 
-The integration SHALL present all 29 WORKFLOWS callbacks as compact native user invocations while preserving full effective action/authority instructions, command descriptions and installed guidance. Diagnostics SHALL retain its dynamic observed-report path.
+The integration SHALL present all 29 WORKFLOWS callbacks as compact native user invocations while preserving full effective action/authority instructions, command descriptions and installed guidance. The integration SHALL preserve native Beads vocabulary and semantics where applicable, distinguish inherited workflow abstractions from CLI aliases, and reserve plugin-specific syntax for plugin-owned capabilities. Diagnostics SHALL retain its dynamic observed-report path and report selectors.
 
 #### Scenario: Deliberately migrated workflow presentation
 
 - **WHEN** a user invokes any of the 29 WORKFLOWS callbacks
 - **THEN** its visible entry is the compact command invocation with exact user free text rather than generated workflow instructions
-- **AND** all 30 names/descriptions, per-command purposes, authority contracts and guidance resources remain unchanged
+- **AND** all names, purposes, authority contracts and guidance resources remain unchanged; only the prime description and its new invocation guidance change to explain how bare prime requests a guarded refresh
 
 #### Scenario: Normal native input admission
 
@@ -338,6 +339,7 @@ The integration SHALL present all 29 WORKFLOWS callbacks as compact native user 
 - **THEN** exactly one ordinary native prompt preserves those inputs and native prompt-hook edits
 - **AND** visible text contains `/oc-beads:<stem>` and any exact untruncated literal details, while a durable versioned ocBeadsWorkflow v1 invocation snapshot retains the static instructions and installed resource paths
 - **AND** single-line free text follows the command on the same line; multiline free text follows it on a new line, preserving its whitespace without generated headings or typed-argument parsing
+- **AND** upstream-derived workflows assign no special plugin meanings to free-text arguments
 - **AND** no synthetic pairing, retry, auxiliary model call or pending-command queue is introduced
 
 #### Scenario: Request expansion and replay
@@ -376,7 +378,7 @@ The integration SHALL present all 29 WORKFLOWS callbacks as compact native user 
 #### Scenario: Existing workflow authority and resource contracts
 
 - **WHEN** any migrated workflow is invoked with action, help, guide, missing-input or explicit mode details
-- **THEN** its existing purpose, common instructions, all installed skill/resource paths, required targets and acceptance ownership remain controlling with actual execution-derived actor/capabilities/native permission
+- **THEN** subject to the prime clarification above, its existing purpose, common instructions, all installed skill/resource paths, required targets and acceptance ownership remain controlling with actual execution-derived actor/capabilities/native permission
 - **AND** restore remains display-only absent --apply, compact --auto and --dolt each need separate authority, QuickStart uses current installed guidance, stats means issue-database overview, and no implicit administration, cascade, initialization or repair is inferred
 
 #### Scenario: Snapshot retrieval is unavailable
@@ -625,3 +627,48 @@ Only exact explicit remote selectors SHALL trigger a qualified native exact-bran
 - **WHEN** a released supported native operation is proposed for fresh comparison
 - **THEN** enabling it requires separate approval and disposable qualification proving the comparison binds the same invocation, peer, branch and fetched tip
 - **AND** qualification covers unchanged and changed remote tips, a missing branch with a cached tracking ref including an empty destination, and an unreachable destination; a missing or unverified branch never yields comparative counts
+
+### Requirement: Guarded workflow snapshot lifetime
+
+The plugin SHALL attach eligible Beads context per request but regenerate guarded full prime only for initialization, restoration, retry, idle expiry, explicit refresh or potentially landed typed memory changes. Snapshot reuse SHALL NOT substitute for live operation checks.
+
+#### Scenario: Ordinary work continues
+
+- **WHEN** a valid snapshot exists for the same workspace, session and eligible audience without a refresh trigger
+- **THEN** another execution, tool step, model or same-audience agent selection, or subagent launch acknowledgement reuses it without a generic recovery cue
+- **AND** current identity and capabilities are rendered anew; targeted handoff guidance, interrupted work, incomplete reads and unresolved write warnings remain independently effective
+
+#### Scenario: A snapshot is needed
+
+- **WHEN** the first eligible request has no snapshot, including after reload, or follows completed conversation compaction
+- **THEN** it uses a new guarded load or discloses the unavailable outcome, never a stale success
+- **AND** moved, deleted or forked sessions cannot reuse another scope's snapshot or late result; ineligible recipients receive no injected context
+- **AND** missing, withheld, failed and empty outcomes remain distinguishable with bounded retries; a hold is never bypassed
+
+#### Scenario: Compaction events are delayed
+
+- **WHEN** the host invokes the awaited compaction hook but lifecycle notifications lag or are absent
+- **THEN** the hook retires the session snapshot without running prime or persisting anything; the next eligible request cannot reuse the pre-hook result even if workflow history lookup failed
+
+#### Scenario: A gap separates eligible requests
+
+- **WHEN** the interval since last use exceeds the positive configured refreshAfterIdleMinutes threshold (default 30 minutes), including within an execution
+- **THEN** the next eligible request refreshes; at equality the gap alone does not refresh, and zero disables only idle expiry
+
+#### Scenario: The user explicitly requests prime
+
+- **WHEN** the registered package command `/oc-beads:prime` is invoked bare (no text or whitespace only)
+- **THEN** invalidate the invoking session's snapshot so the next eligible context load after invocation uses the guard and obtains fresh prime or reports the limitation, even with idle expiry disabled
+- **AND** the command adds no second prompt, shell fallback or duplicate load for coincident triggers
+
+#### Scenario: A command is explained or replayed
+
+- **WHEN** the user asks for help, supplies any nonblank free text, types a lookalike in chat, or history containing a prior invocation is expanded
+- **THEN** that input does not itself force refresh; preserve normal prompt handling and ordinary independent context loads
+- **AND** new prime guidance identifies the bare command and directs the agent to suggest it for conversational refresh requests rather than claim success or invent a refresh tool
+
+#### Scenario: A worker reports progress
+
+- **WHEN** a report wakes an idle parent or reaches an already active parent
+- **THEN** the plugin supplies guidance to reconcile the actual report with current relevant task and knowledge reads before reliance or disclose the gap without claiming success
+- **AND** neither a launch acknowledgement nor regenerated prime establishes completion or authorizes restarting work

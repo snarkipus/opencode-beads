@@ -9,7 +9,7 @@ import { executorActor } from "../src/continuity";
 import { BEADS_COMPACTION_GUIDANCE, primeFailureNotice } from "../src/guidance";
 import { type ContextEvent, createHost, toolFixture, sessionInfo } from "./host-fixture";
 
-test("refreshes recovery state for external changes, isolates fork/move/audience and never restarts on interruption", async () => {
+test("reuses prime across ordinary activity, isolates fork/move/audience and preserves interruption guidance", async () => {
   const f = createHost();
   let directory = "/project";
   let output = "FIRST";
@@ -28,18 +28,30 @@ test("refreshes recovery state for external changes, isolates fork/move/audience
   await f.request("s1", "build");
   await f.request("s10", "build");
   output = "EXTERNAL CHANGE";
-  await f.events.emit({ type: "session.execution.started", data: { sessionID: "s1" } });
-  const recovered = await f.request("s1", "build");
-  expect(recovered[0]).toContain("EXTERNAL CHANGE");
-  expect(recovered[1]).toContain("Cached absence is not proof of absence");
+  for (const [type, agent] of [
+    ["session.execution.started", "build"],
+    ["session.step.ended", "build"],
+    ["session.model.selected", "build"],
+    ["session.agent.selected", "review"],
+  ] as const) {
+    await f.events.emit({ type, data: { sessionID: "s1" } });
+    const request = await f.request("s1", agent);
+    expect(request).toHaveLength(1);
+    expect(request[0]).toContain("FIRST");
+    expect(request[0]).toContain(executorActor({ sessionID: "s1", agent }));
+  }
   expect((await f.request("s10", "build"))[0]).toContain("FIRST");
   expect((await f.request("fork", "build"))[0]).toContain("EXTERNAL CHANGE");
+  const count = prime.mock.calls.length;
+  await f.events.emit({ type: "session.execution.interrupted", data: { sessionID: "s1" } });
+  const interrupted = await f.request("s1", "build");
+  expect(interrupted[0]).toContain("FIRST");
+  expect(interrupted[1]).toContain("Recovery requires current task state and relevant memory");
+  expect(interrupted[1]).toContain("no final checkpoint is guaranteed");
+  expect(prime).toHaveBeenCalledTimes(count);
   const hidden: ContextEvent = { sessionID: "s1", agent: "explore", system: [] };
   await f.hooks.get("compaction")!(hidden);
   expect(hidden.system).toEqual([]);
-  const count = prime.mock.calls.length;
-  await f.events.emit({ type: "session.execution.interrupted", data: { sessionID: "s1" } });
-  expect(prime).toHaveBeenCalledTimes(count);
   const retired = f.request("s1", "pending-agent");
   await agentLookupStarted.promise;
   directory = "/elsewhere";
@@ -93,7 +105,7 @@ test("renders actual filtered request capability and actor, preserving guard hol
   expect((await f.request("actual", "review", {}))[0]).toContain("Neither native Beads leaves nor direct shell access");
   expect(prime).toHaveBeenCalledTimes(1);
   guard = { kind: "unsupported", installed: "1.3.0" };
-  await f.events.emit({ type: "session.compaction.ended", data: { sessionID: "actual" } });
+  await f.hooks.get("compaction")!({ sessionID: "actual", agent: "build", system: [] });
   const held = (await f.request("actual", "build", { execute: {}, shell: {} }))[0]!;
   expect(held).not.toContain("Beads namespace is registered");
   expect(held).not.toContain("direct shell tool");
@@ -171,22 +183,42 @@ test("attaches prime without altering instructions when AGENTS.md has no Beads b
   await cleanup();
 });
 
-test("refreshes after compaction ends and forgets deleted sessions", async () => {
+test("retires prime through awaited compaction even with unavailable history and delayed events", async () => {
   const f = createHost();
   let output = "FIRST";
+  const prime = mock(async () => output);
+  const historyStarted = Promise.withResolvers<void>();
+  const history = Promise.withResolvers<[]>();
+  Object.assign(f.ctx.session, { get: async () => sessionInfo("/project") });
   const cleanup = await setupBeads(f.ctx, {
-    runtime: { guard: async () => ({ kind: "ready" }), prime: async () => output },
+    runtime: { guard: async () => ({ kind: "ready" }), prime },
   });
 
   expect((await f.request("s1", "beads-task-agent"))[0]).toContain("FIRST");
   output = "SECOND";
-  await f.events.emit({ type: "session.step.ended", data: { sessionID: "s1" } });
-  expect((await f.request("s1", "beads-task-agent"))[0]).toContain("FIRST");
+  const activePrime = prime.mock.calls.length;
+  Object.assign(f.ctx.session, {
+    context: mock(() => {
+      historyStarted.resolve();
+      return history.promise;
+    }),
+  });
+  const event: ContextEvent = { sessionID: "s1", agent: "beads-task-agent", system: [] };
+  const summary = f.hooks.get("compaction")!(event);
+  await historyStarted.promise;
+  expect(prime).toHaveBeenCalledTimes(activePrime);
+  Object.assign(f.ctx.session, { context: async () => [] });
+  const firstAfterHook = await f.request("s1", "beads-task-agent");
+  history.reject(new Error("history unavailable"));
+  await summary;
+  expect(firstAfterHook[0]).toContain("SECOND");
+  expect(event.system).toEqual([{ type: "text", text: BEADS_COMPACTION_GUIDANCE }]);
 
   await f.events.emit({ type: "session.compaction.ended", data: { sessionID: "s1" } });
-  expect((await f.request("s1", "beads-task-agent"))[0]).toContain("SECOND");
-
   output = "THIRD";
+  expect((await f.request("s1", "beads-task-agent"))[0]).toContain("SECOND");
+  expect(prime).toHaveBeenCalledTimes(activePrime + 1);
+
   await f.events.emit({ type: "session.deleted", data: { sessionID: "s1" } });
   expect((await f.request("s1", "beads-task-agent"))[0]).toContain("THIRD");
   await cleanup();
@@ -281,9 +313,9 @@ test("passes refreshAfterIdleMinutes through to the context cache", async () => 
   });
   expect((await f.request("s1", "beads-task-agent"))[0]).toContain("FIRST");
   output = "SECOND";
-  time = 59_000;
+  time = 60_000;
   expect((await f.request("s1", "beads-task-agent"))[0]).toContain("FIRST");
-  time = 59_000 + 60_001;
+  time = 60_000 + 60_001;
   expect((await f.request("s1", "beads-task-agent"))[0]).toContain("SECOND");
   await cleanup();
 });

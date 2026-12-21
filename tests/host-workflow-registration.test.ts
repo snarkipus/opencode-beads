@@ -5,6 +5,87 @@ import type { CommandDefinition } from "@opencode/plugin/promise/command";
 import { type ContextEvent, storedUserMessage, createHost } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
 
+test("only live bare package prime requests guarded refresh while preserving native prompt delivery", async () => {
+  const f = createHost({ pluginOptions: { refreshAfterIdleMinutes: 0 } });
+  const c = commandFixture(f);
+  let time = 0;
+  let output = "INITIAL PRIME";
+  let held = false;
+  const prime = mock(async () => output);
+  const guard = mock(async () =>
+    held ? { kind: "unsupported" as const, installed: "1.3.0" } : { kind: "ready" as const },
+  );
+  const cleanup = await setupBeads(f.ctx, { runtime: { guard, prime }, now: () => time });
+  try {
+    const command = c.commands().get("oc-beads:prime")!;
+    expect((await f.request("s1", "build"))[0]).toContain("INITIAL PRIME");
+    expect((await f.request("s2", "build"))[0]).toContain("INITIAL PRIME");
+    output = "EXTERNAL MARKER";
+    time = 31 * 60_000;
+    for (const text of ["help", "refresh", "refresh now", c.invocation.prompt.text]) {
+      await command.execute({ ...c.invocation, prompt: { ...c.invocation.prompt, text } });
+      expect(c.prompt.mock.calls.at(-1)![0].text).toBe(`/oc-beads:prime ${text}`);
+      expect((await f.request("s1", "build"))[0]).toContain("INITIAL PRIME");
+    }
+
+    const replay = storedUserMessage("saved-prime", "/oc-beads:prime", {
+      ocBeadsWorkflow: { version: 1, instructions: "Historical prime guidance" },
+    });
+    Object.assign(f.ctx.session, { context: async () => [replay] });
+    const event: ContextEvent = {
+      sessionID: "s1",
+      agent: "build",
+      system: [],
+      messages: [
+        Message.make({ id: replay.id, role: "user", content: "/oc-beads:prime" }),
+        Message.make({ id: "chat", role: "user", content: "/oc-beads:prime" }),
+      ],
+    };
+    await f.hooks.get("context")!(event);
+    expect(event.messages![0]!.content[0]).toEqual({ type: "text", text: "Historical prime guidance" });
+    expect(event.messages![1]!.content[0]).toEqual({ type: "text", text: "/oc-beads:prime" });
+    expect(event.system.at(-1)?.text).toContain("INITIAL PRIME");
+
+    const override = { ...command, execute: mock(async () => {}) };
+    const config = (editor: { add(definition: CommandDefinition): void }) => editor.add(override);
+    const bare = { ...c.invocation, prompt: { ...c.invocation.prompt, text: "" } };
+    c.callbacks.push(config);
+    await c.commands().get(command.name)!.execute(bare);
+    expect(override.execute).toHaveBeenCalledTimes(1);
+    expect((await f.request("s1", "build"))[0]).toContain("INITIAL PRIME");
+    c.callbacks.pop();
+
+    await c.commands().get(command.name)!.execute(bare);
+    expect(c.prompt).toHaveBeenCalledTimes(5);
+    const sent = c.prompt.mock.calls.at(-1)![0];
+    expect(sent.text).toBe("/oc-beads:prime");
+    expect(sent.files).toBe(bare.prompt.files);
+    expect(sent.agents).toBe(bare.prompt.agents);
+    expect(sent.skills).toBe(bare.prompt.skills);
+    expect(sent.delivery).toBe(bare.delivery);
+    expect(guard).toHaveBeenCalledTimes(2);
+    expect(prime).toHaveBeenCalledTimes(2);
+    expect((await f.request("s1", "build"))[0]).toContain("EXTERNAL MARKER");
+    expect((await f.request("s2", "build"))[0]).toContain("INITIAL PRIME");
+    expect(prime).toHaveBeenCalledTimes(3);
+    expect(command.description).toContain("guarded refresh");
+    expect(JSON.stringify(sent.metadata)).toContain("next eligible");
+
+    held = true;
+    await command.execute({ ...bare, prompt: { ...bare.prompt, text: " \t\n " } });
+    expect(c.prompt.mock.calls.at(-1)![0].text).toBe("/oc-beads:prime\n \t\n ");
+    expect(guard).toHaveBeenCalledTimes(3);
+    const [notice] = await f.request("s1", "build");
+    expect(notice).toContain("Tell the user to upgrade bd before relying on Beads");
+    expect(notice).not.toContain("EXTERNAL MARKER");
+    expect(guard).toHaveBeenCalledTimes(4);
+    expect(prime).toHaveBeenCalledTimes(3);
+    expect(c.prompt).toHaveBeenCalledTimes(6);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("registers all commands despite initial collisions; config wins on rebuild, removal restores and disposal preserves config", async () => {
   const f = createHost();
   const c = commandFixture(f);
