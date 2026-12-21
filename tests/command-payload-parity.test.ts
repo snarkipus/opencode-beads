@@ -69,6 +69,14 @@ describe("historical command payload parity", () => {
     }
     expect(actual).toEqual({
       ...baseline.commands,
+      "oc-beads:comments": "9ec56f146e82e8a3037e590cef618ce7deba1657928eeb3d05787a05bc92087c",
+      "oc-beads:decision": "daf04629bd6503ec320a396f2aa4b73d4640072d48998dd9dcac01c0e4b5f0ef",
+      "oc-beads:search": "ab42e245e7471f090983784eeb1568e56345f05a43c56fc0b10649a2a1d5d3da",
+      "oc-beads:show": "c6babcffaa72a4672733040fad01613fe9b1f4c534c320f3b696789210acccb0",
+      "oc-beads:delete": "dbb3941267b72bac7241bbe76525cfe1db15cfca468e9b9e9bc390ca1619ef4f",
+      "oc-beads:export": "303c8f043b87a37f6281a539342b98623d0061f86c13af0c47d06f9b60d73295",
+      "oc-beads:import": "7eaa4b3eab35cd61f1c197e006951801effdb3406cc508fd085ed4cb31f849e4",
+      "oc-beads:rename-prefix": "9c8f6e51dccd8e588ae026a302e7f5b864dc7e80c712a204ce03b596ef18cb8b",
       "oc-beads:diagnostics": "8f85945c394e5c7548195ac9eb5303dacbbadc3230091c81534f1e5d1e3c390c",
       "oc-beads:prime": "df9cd7ed3cb5cb8d9ee93d5c0cf541714b049f843847f9ae78db3b15c3860fba",
       "oc-beads:update": "b4f6a0e8b2729bab4361a6252a86217eac825b6c66f2db8d3dcc0f1803de7b25",

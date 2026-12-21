@@ -86,12 +86,30 @@ evidence at its established destination. Discover supported audit syntax; do not
 collect transcripts or invent evidence. Show retrieves the requested IDs' actual
 fields, notes, acceptance and dependencies without mutation.
 
-Import needs input, target context and resolved material mode/conflicts. Inspect
-input/help as preparation, perform the scoped requested import when permitted,
-and report observed counts and partial results, including stale/upsert risks.
-Never initialize, restore or repair implicitly. Export needs scope and destination
-(or accepted stdout); perform it and report the observed artifact/count without
-arbitrary overwrite or a full-backup claim. See [troubleshooting](TROUBLESHOOTING.md)
+Simple search can match titles and IDs but miss other fields. For a description
+or note, use supported `bd list --desc-contains` or `--notes-contains` filters
+with the requested status scope and check result limits. Neither searches the
+thread. When relevant, use `bd show <id> --include-comments --json --sandbox`
+or an explicit thread read. Include authors and timestamps when presenting the
+thread. Do not fetch every discussion by default. These CLI reads need separately
+authorized direct shell outside execute. On refusal,
+cancellation, failure or a hold, report the gap and stop dependent work; do not
+switch routes.
+
+Resolve source, destination and record classes before transferring data. For
+export, use the requested path or agreed stdout. `--include-memories` opts into
+project knowledge; `--all` is broader. Check actual contents privately, not just
+counts. Do not overwrite without authority or equate issue export with backup.
+
+Before import, compare IDs, timestamps and memory keys against the target.
+Resolve same-key replacements and missing timestamps; never infer permission to
+use `--allow-stale`. A preview is not validation. Import can commit unrelated
+pending edits even with automatic commits off. If isolation matters, verify a
+clean Dolt working set or stop. Never initialize, restore or repair implicitly.
+
+Compare affected issues, memories and history with the pre-import state. A
+created count can include updates. Report new, updated and skipped issues,
+memory changes and verification gaps separately. Reconcile before any retry. See [troubleshooting](TROUBLESHOOTING.md)
 for failures; unknown syntax is a limitation rather than invented CLI flags.
 
 ## Onboarding and discovery
@@ -101,7 +119,7 @@ help, relevant project context and concrete next steps/side effects. They do not
 initialize a store automatically. Template discovers actual available formulas or
 protos through supported commands and optionally inspects a named entry; discovery
 does not authorize instantiation. Report actual entries or unavailability.
-Decision persists supplied rationale/alternatives in the established project-owned
-destination; clarify only if it cannot be resolved, and do not invent a native
-command or automatically create a new issue/spec/document. Bare workflow delivers
+Use the established project home for ordinary decisions. For explicit structured
+Beads requests see [decision records](INTEGRATION_PATTERNS.md). Do not invent a
+native command or create an extra issue, specification or document. Bare workflow delivers
 a procedure; task execution needs an already authorized assignment or batch.

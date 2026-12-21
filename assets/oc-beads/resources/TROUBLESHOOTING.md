@@ -87,12 +87,17 @@ in the handoff.
 ## Deletion and identifier migration
 
 A sufficiently specified deletion invocation requests that bounded deletion.
-Inspect target/effects and clarify unresolved destructive impact, then perform
-only the requested deletion when policy and permissions permit. Do not replace
-closure with deletion or silently expand cascades.
+Compare the preview with the authorized IDs. A cascade can delete an ordinary
+blocking dependent, not just children. If the preview lists only totals, use
+permitted issue and dependency reads to identify every deletion and orphan.
+If membership remains unknown or exceeds the request, explain why and stop.
+Do not try a destructive call to find out or substitute a different mutation.
 
 Bare rename-prefix delivers the advertised migration/reference-impact explanation.
 A concrete migration requires a desired prefix and project scope; a fully scoped
 migration request supplies its bounded authority without another generic approval.
+Preview the affected set first. Afterward compare representative IDs and edges
+with their prior state. Inspect text references separately: a successful rename
+does not prove prose was rewritten. Report remaining old IDs and sampling limits.
 Do not infer a prefix, migration or collateral rewrites. Real restrictions and
 missing inputs still block; the invocation never bypasses permission or a hold.
