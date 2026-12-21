@@ -185,8 +185,9 @@ export async function runContract(root: string): Promise<number> {
   async function bd(cwd: string, args: readonly string[]): Promise<string> {
     const argv = [...args];
     const write =
-      ["init", "create", "update", "close", "remember", "setup", "migrate", "dep"].includes(argv[0] ?? "") &&
-      !(argv[0] === "dep" && argv[1] === "list");
+      (["init", "create", "update", "close", "reopen", "remember", "setup", "migrate", "dep"].includes(argv[0] ?? "") &&
+        !(argv[0] === "dep" && argv[1] === "list")) ||
+      (argv[0] === "comments" && argv[1] === "add");
     const terminator = argv.indexOf("--");
     argv.splice(terminator < 0 ? argv.length : terminator, 0, ...(write ? ["--actor", actor] : []), "--sandbox");
     try {
@@ -298,6 +299,7 @@ export async function runContract(root: string): Promise<number> {
       "bd ready --json returns JSON",
     );
     check((await attemptJson("bd show --json", repo, showIssue)) !== undefined, "bd show <id> --json returns JSON");
+    await checkDiscussion(id);
     check(
       (await attemptJson("bd update --claim", repo, ["update", id, "--claim", "--json"])) !== undefined,
       "bd update <id> --claim --json succeeds",
@@ -390,8 +392,11 @@ export async function runContract(root: string): Promise<number> {
     }
     if (childId && parent) {
       for (const [view, flags] of [
-        ["ready", ["--parent", parent, "--label", "contract-label"]],
-        ["list", ["--parent", parent, "--label", "contract-label", "--status", "open"]],
+        ["ready", ["--parent", parent, "--label", "contract-label", "--priority", "1", "--type", "task"]],
+        [
+          "list",
+          ["--parent", parent, "--label", "contract-label", "--priority", "1", "--type", "task", "--status", "open"],
+        ],
         ["search", ["--label", "contract-label", "--status", "open", "--", "--assignee=x"]],
       ] as const) {
         const args = [view, "--limit", "2", "--json", ...flags];
@@ -428,7 +433,23 @@ export async function runContract(root: string): Promise<number> {
       const blocker = issueId(
         await attemptJson("create independent blocker", repo, ["create", "--title", "contract blocker", "--json"]),
       );
-      await attempt("add blocker", repo, ["dep", "add", childId, blocker!, "--type", "blocks", "--json"]);
+      const added = (await attemptJson("add blocker", repo, [
+        "dep",
+        "add",
+        childId,
+        blocker!,
+        "--type",
+        "blocks",
+        "--json",
+      ])) as Record<string, unknown> | undefined;
+      check(
+        added?.schema_version === 1 &&
+          added.status === "added" &&
+          added.issue_id === childId &&
+          added.depends_on_id === blocker &&
+          added.type === "blocks",
+        "dep add identifies the directed pair and relationship type",
+      );
       const blocked = await attemptJson("blocked filters", repo, [
         "blocked",
         "--parent",
@@ -546,9 +567,110 @@ export async function runContract(root: string): Promise<number> {
     );
     check(discovered, "bd create --deps discovered-from:<id> succeeds");
     const closed = issueRows(
-      await attemptJson("bd close --reason", repo, ["close", id, "--reason", "contract", "--json"]),
+      await attemptJson("bd close --reason", repo, ["close", id, "--reason=contract", "--json"]),
     )[0];
-    check(closed?.id === id && closed.status === "closed", "close acknowledges exact target in closed state");
+    check(
+      closed?.id === id && closed.status === "closed" && closed.close_reason === "contract",
+      "close acknowledges exact target, state and reason",
+    );
+    await checkReopen(id);
+  }
+
+  /**
+   * Check native reopen receipts separately from recorded events and assignment.
+   * @param id Full ID of the fixture assigned to fixture-owner.
+   */
+  async function checkReopen(id: string): Promise<void> {
+    const show = ["show", id, "--json"];
+    const closed = issueRows(await attemptJson("show reopen preflight", repo, show));
+    check(
+      closed.length === 1 && closed[0]?.id === id && closed[0].status === "closed" && closed[0].assignee === actor,
+      "reopen preflight returns exactly the requested closed issue with its prior assignee",
+    );
+
+    const reason = `--force='regression'\n${literalText}\n`;
+    const reopened = issueRows(
+      await attemptJson("reopen with a literal reason", repo, ["reopen", id, `--reason=${reason}`, "--json"]),
+    );
+    check(
+      reopened.length === 1 &&
+        reopened[0]?.id === id &&
+        reopened[0].status === "open" &&
+        reopened[0].assignee === actor,
+      "native reopen returns one matching open issue with the prior assignee",
+    );
+    const noop = await attempt("reopen an already-open issue", repo, ["reopen", id, "--reason=no-op probe", "--json"]);
+    check(noop?.trim() === "", "already-open native reopen exits successfully without a receipt");
+
+    const current = issueRows(await attemptJson("read reopened issue independently", repo, show));
+    check(
+      current.length === 1 && current[0]?.id === id && current[0].status === "open" && current[0].assignee === actor,
+      "independent show confirms the reopened status and unchanged assignment",
+    );
+    const history = await attemptJson("read reopen events independently", repo, ["history", id, "--events", "--json"]);
+    const events = history !== null && typeof history === "object" && "events" in history ? history.events : history;
+    const reopenedEvents = issueRows(events).filter((event) => event?.event_type === "reopened");
+    check(
+      reopenedEvents.length === 1 && reopenedEvents[0]?.actor === actor && reopenedEvents[0].new_value === reason,
+      "native history records exactly one reopened event with the writer actor and exact literal reason",
+    );
+  }
+
+  /**
+   * Sample empty and populated show replies before creating other issues that could match the prefix.
+   * @param id Full ID returned by the first fixture create.
+   */
+  async function checkDiscussion(id: string): Promise<void> {
+    const prefix = id.slice(0, -1);
+    const read = (target: string) =>
+      attemptJson("show discussion", repo, ["show", target, "--include-comments", "--json"]);
+    const empty = issueRows(await read(id));
+    check(
+      empty.length === 1 &&
+        empty[0]?.id === id &&
+        empty[0].comment_count === 0 &&
+        (!Object.hasOwn(empty[0], "comments") || (Array.isArray(empty[0].comments) && empty[0].comments.length === 0)),
+      "show --include-comments identifies the exact empty issue with an explicit zero count",
+    );
+    const emptyPrefix = issueRows(await read(prefix));
+    check(
+      emptyPrefix.length === 1 && emptyPrefix[0]?.id === id && emptyPrefix[0].comment_count === 0,
+      "show --include-comments exposes the full resolved ID for an empty prefix match",
+    );
+    const text = `Submitted revision abc123.\n${literalText}\n`;
+    const added = await attemptJson("add fixture discussion comment", repo, [
+      "comments",
+      "add",
+      id,
+      "--author",
+      actor,
+      "--json",
+      "--",
+      text,
+    ]);
+    const nativeID = issueId(added);
+    const populated = issueRows(await read(id));
+    const comments = issueRows(populated[0]?.comments);
+    check(
+      populated.length === 1 &&
+        populated[0]?.id === id &&
+        populated[0].comment_count === 1 &&
+        comments.length === 1 &&
+        comments[0]?.issue_id === id &&
+        comments[0].author === actor &&
+        comments[0].text === text &&
+        typeof comments[0].created_at === "string" &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(comments[0].created_at) &&
+        Number.isFinite(Date.parse(comments[0].created_at)) &&
+        nativeID !== undefined &&
+        (!Object.hasOwn(comments[0], "id") || comments[0].id === nativeID),
+      "show --include-comments preserves count, target, author, time, exact multiline text and any supplied comment ID",
+    );
+    const populatedPrefix = issueRows(await read(prefix));
+    check(
+      populatedPrefix.length === 1 && populatedPrefix[0]?.id === id && populatedPrefix[0].comment_count === 1,
+      "show --include-comments exposes the full resolved ID for a populated prefix match",
+    );
   }
 
   /** Check native memory output and missing or invalid content diagnostics. */

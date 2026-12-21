@@ -9,7 +9,7 @@
 
 `@snarkipus/opencode-beads` is a maintained OpenCode adapter purpose-built for OpenCode V2 and Code Mode:
 
-- **Typed operations:** compose permissioned operations in the native `beads` code-mode namespace (`find`, `get`, `edges`, `memories`, `recall`, `claim`, `release`, `note`, `comment`, selected-field `update`, `close`, `create`, `remember`). Writes carry the session-and-agent actor and respect OpenCode permissions.
+- **Typed operations:** compose permissioned operations in the native `beads` code-mode namespace (`find`, `get`, `thread`, `edges`, `memories`, `recall`, `claim`, `release`, `note`, `comment`, selected-field `update`, `close`, `reopen`, `addDependency`, `create`, `remember`). Writes carry the session-and-agent actor and respect OpenCode permissions.
 - **Native context** attaches a guarded full-prime snapshot on eligible requests. Use bare `/oc-beads:prime` to request a refresh.
 - **Delegation and workflows:** adds a scope-bounded `beads-task-agent`, 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics`, and a packaged `oc-beads` skill. Exact assignments stop with their item; authorized batches continue within bounds.
 
@@ -17,7 +17,7 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.7.0. Admission does not mean every host patch was tested.
+The plugin does not register on unsupported OpenCode versions. The table and install pin below describe plugin 2.8.0. Admission does not mean every host patch was tested.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ For existing Beads stores, back up with the current CLI before upgrading it. Bea
 
    ```json
    {
-     "plugins": ["@snarkipus/opencode-beads@2.7.0"]
+     "plugins": ["@snarkipus/opencode-beads@2.8.0"]
    }
    ```
 

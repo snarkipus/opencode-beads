@@ -6,6 +6,8 @@ const token: JS = { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$" };
 const strings: JS = { type: "array", items: token, minItems: 1, maxItems: 25, uniqueItems: true };
 const status: JS = { enum: ["open", "in_progress", "blocked", "deferred"] };
 const priority: JS = { type: "integer", minimum: 0, maximum: 4 };
+/** Issue types accepted by the native ready and list filters. */
+export const FIND_ISSUE_TYPES: readonly string[] = ["bug", "task", "feature", "epic", "chore", "decision"];
 const obj = (properties: Record<string, JS>, required = Object.keys(properties)): JS => ({
   type: "object",
   properties,
@@ -37,7 +39,11 @@ const summary: JS = obj(
 );
 const complete: JS = { type: ["boolean", "null"] };
 const limit: JS = { type: "integer", minimum: 1, maximum: 50, default: 20 };
-const query = { parent: token, assignee: text, labels: strings, limit };
+const parent = {
+  ...token,
+  description: "Literal parent filter. Use get to verify existence and edges to check membership before acting.",
+};
+const query = { parent, assignee: text, labels: strings, limit, priority, type: { enum: FIND_ISSUE_TYPES } };
 const setSchema = obj({ status, priority, addLabels: strings, removeLabels: strings }, []);
 const createSchema = obj(
   {
@@ -78,13 +84,14 @@ export const inputs: Record<Operation, JS> = {
         },
         ["view", "text"],
       ),
-      obj({ view: { const: "blocked" }, parent: token, labels: strings, limit }, ["view"]),
+      obj({ view: { const: "blocked" }, parent, labels: strings, limit }, ["view"]),
     ],
   },
   get: obj({ ids: strings }),
+  thread: obj({ id: { ...token, description: "Full issue ID" } }),
   edges: obj(
     {
-      id: token,
+      id: { ...token, description: "Full issue ID verified before listing edges" },
       direction: { enum: ["down", "up"] },
       types: { type: "array", items: token, minItems: 1, maxItems: 1 },
     },
@@ -101,6 +108,15 @@ export const inputs: Record<Operation, JS> = {
   }),
   update: obj({ id: token, set: { ...setSchema, minProperties: 1 } }),
   close: obj({ id: token, reason: text }),
+  reopen: obj({
+    id: { ...token, description: "Full issue ID" },
+    reason: { ...text, pattern: "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$", description: "Literal reopening reason" },
+  }),
+  addDependency: obj({
+    id: { ...token, description: "Full ID of the dependent issue" },
+    dependsOn: { ...token, description: "Full ID of the prerequisite or linked issue" },
+    type: { enum: ["blocks", "related", "discovered-from"] },
+  }),
   create: createSchema,
   remember: obj({ key: token, text }),
 };
@@ -115,6 +131,9 @@ export const inputs: Record<Operation, JS> = {
 export function outputFor(operation: Operation, write: boolean): JS {
   let target = token;
   switch (operation) {
+    case "addDependency":
+      target = inputs.addDependency;
+      break;
     case "get":
       target = strings;
       break;
@@ -194,6 +213,32 @@ export function outputFor(operation: Operation, write: boolean): JS {
           readFailure,
         ],
       };
+    case "thread":
+      return {
+        anyOf: [
+          branch(
+            "acknowledged",
+            {
+              comments: {
+                type: "array",
+                items: obj(
+                  {
+                    id: token,
+                    issue_id: token,
+                    author: { type: "string", minLength: 1 },
+                    created_at: { type: "string", minLength: 1 },
+                    text: { type: "string" },
+                  },
+                  ["issue_id", "author", "created_at", "text"],
+                ),
+              },
+              complete: { const: null },
+            },
+            ["comments", "complete"],
+          ),
+          readFailure,
+        ],
+      };
     case "memories":
       return {
         anyOf: [
@@ -224,9 +269,12 @@ export function outputFor(operation: Operation, write: boolean): JS {
         anyOf: [
           branch("acknowledged", { issue }, ["reference", "issue"]),
           branch("not-claimed", {}, ["detail"]),
+          readFailure,
           uncertainty,
         ],
       };
+    case "addDependency":
+      return { anyOf: [branch("acknowledged", {}, ["reference"]), readFailure, uncertainty] };
     case "comment":
       return {
         anyOf: [
@@ -234,10 +282,11 @@ export function outputFor(operation: Operation, write: boolean): JS {
             "reference",
             "comment",
           ]),
+          readFailure,
           uncertainty,
         ],
       };
     default:
-      return { anyOf: [branch("acknowledged", { issue }, ["reference", "issue"]), uncertainty] };
+      return { anyOf: [branch("acknowledged", { issue }, ["reference", "issue"]), readFailure, uncertainty] };
   }
 }

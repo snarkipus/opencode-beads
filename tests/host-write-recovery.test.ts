@@ -104,6 +104,7 @@ test("retains unresolved write identities across partial reads, interruption and
       return JSON.stringify(
         ["read-1", "read-2"].map((id) => ({ id, title: id, status: "open", priority: 2, issue_type: "task" })),
       );
+    if (args[0] === "show" && args[1]?.startsWith("task-")) return JSON.stringify([{ id: args[1] }]);
     if (args[0] === "show" && args[1] === "read-1") return '[{"id":"read-1","title":"fixture read title"}]';
     throw streams;
   });
@@ -208,6 +209,9 @@ test("retains unresolved write identities across partial reads, interruption and
         expect(replay).toContain("Inspect current task state");
       }
     }
+    await t.tools
+      .find((tool) => tool.name === "addDependency")!
+      .execute({ id: "task-first", dependsOn: "task-second", type: "blocks" }, otherWriter);
     // A later acknowledged note does not resolve an interrupted comment on the same issue.
     expect(
       (await t.tools.find((tool) => tool.name === "note")!.execute({ id: "task-first", text: "later note" }, read))
@@ -224,6 +228,7 @@ test("retains unresolved write identities across partial reads, interruption and
       `release task-release actor=${executorActor(otherWriter)}: uncertain. Check the issue's current status and assignee`,
       `remember lesson-uncommitted actor=${executorActor(otherWriter)}: landed-uncommitted`,
       `create actor=${executorActor(otherWriter)}: uncertain`,
+      `addDependency task-first task-second actor=${executorActor(otherWriter)}: uncertain. Check the requested directed blocks edge`,
     ];
     const recovery = (await f.request("s1", "build")).join("\n");
     const later = (await f.request("s1", "build")).join("\n");
@@ -295,6 +300,7 @@ test("routine and uncertain issue outcomes preserve cached prime and retain dist
       bd: async (_cwd, args) => {
         if (args[0] === "version") return "1.3.1";
         if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
+        if (args[0] === "show") return JSON.stringify([{ id: args[1] }]);
         if (args[0] === "comments")
           return JSON.stringify({ id: "comment-fixture-id", issue_id: args[2], author: args[4], text: args.at(-1) });
         if (args[0] === "unclaim") return '[{"id":"task-3","status":"open"}]';

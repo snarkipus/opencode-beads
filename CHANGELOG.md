@@ -18,6 +18,22 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.8.0]
+
+### Added
+
+- Read issue discussions with `beads.thread`, reopen with a reason using `beads.reopen`, and record directed links with `beads.addDependency`.
+- Filter `beads.find` ready and list queries by priority and issue type before the result limit applies.
+
+### Changed
+
+- Guarded writes can return `failed` before any write starts. In particular, `beads.close` refuses an already closed issue. After launch, a missing or mismatched `close_reason` leaves the outcome uncertain.
+- The close permission request now shows `--reason=<text>` rather than `--reason <text>` so Beads treats a leading dash as part of the reason.
+
+### Fixed
+
+- Verify full issue IDs before targeted writes, creation with `discoveredFrom`, and direct edge reads so an abbreviated ID cannot silently select a longer match. The checks require read permission and are not atomic with a subsequent write.
+
 ## [2.7.0]
 
 ### Changed
@@ -570,7 +586,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.7.0...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.0
 [2.7.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.7.0
 [2.6.5]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.5
 [2.6.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.4

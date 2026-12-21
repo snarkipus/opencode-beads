@@ -43,7 +43,7 @@ export const WORKFLOWS = {
     "TROUBLESHOOTING",
   ],
   dep: [
-    "Inspect or change only the requested dependencies. Verify that X depends on Y in the intended direction.",
+    "Inspect or change only the requested dependencies. Verify that X depends on Y in the intended direction. Stop on type-specific removal without an atomic type check; never substitute bd dep unrelate.",
     "DEPENDENCIES",
   ],
   epic: [
@@ -84,8 +84,8 @@ export const WORKFLOWS = {
     "TROUBLESHOOTING",
   ],
   reopen: [
-    "Inspect current state, then reopen only the requested issue with the supplied regression/correction reason.",
-    "WORKFLOWS",
+    "Discover typed beads.reopen when available. Reopen the requested closed issue by full issue ID with the supplied literal reason. Preserve assignment. Report failed or uncertain outcomes without substituting a status update or retrying.",
+    "RESUMABILITY",
   ],
   restore: [
     "Retrieve pre-compaction issue content with bd restore; display-only by default. Explicit --apply requests the scoped write when inputs and permissions suffice; verify readback. This is not database backup recovery or guaranteed reversibility.",

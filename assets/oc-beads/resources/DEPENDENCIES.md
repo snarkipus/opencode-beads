@@ -50,6 +50,25 @@ Readback: `bd blocked` should show the dependent waiting while its prerequisite
 is open; `bd dep list` defaults to dependencies (down), so it should list that
 prerequisite, never the dependent's later work. These reads do not authorize work.
 
+### Removing a link
+
+Never use `bd dep unrelate` as a shortcut: it can delete `blocks` and other
+links in both directions. `bd dep remove X Y` targets the ordered pair, not
+an edge type. A read before removal cannot protect a replacement link. If the
+request is limited to a particular type or revision, stop when the CLI cannot
+enforce that condition atomically. Do not bypass the limitation through shell.
+
+For an explicitly authorized pair removal regardless of type, verify both full
+IDs, inspect both directions and stop on ambiguity, hierarchy or unexpected
+provenance. Use only the authorized direction and executor. Recheck both sides
+and readiness afterward. Report observed absence, not proof of deletion from
+exit zero. Reconcile uncertain outcomes before considering another write.
+
+Handle hierarchy separately. A dotted child can still match its original
+`--parent` filter after detachment, or both parents in `bd blocked` after a
+move. Check the child's `bd show` and `parent-child` edge before relying on
+membership. Report conflicting views; do not remove another edge to fix them.
+
 ### Diamond and parallel merge
 
 ```text

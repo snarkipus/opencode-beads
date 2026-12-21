@@ -63,6 +63,7 @@ const DEFAULT_DIAGNOSTIC_INTERVAL_MS = 60_000;
 const DIRECT_BEADS_TOOLS = new Set([
   "beads_find",
   "beads_get",
+  "beads_thread",
   "beads_edges",
   "beads_memories",
   "beads_recall",
@@ -72,6 +73,8 @@ const DIRECT_BEADS_TOOLS = new Set([
   "beads_comment",
   "beads_update",
   "beads_close",
+  "beads_reopen",
+  "beads_addDependency",
   "beads_create",
   "beads_remember",
 ]);
@@ -594,16 +597,30 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
    */
   function recordContinuityOutcome(sessionID: string, result: ContinuityResult): void {
     if (abort.signal.aborted) return;
-    const write = ["claim", "release", "note", "comment", "update", "close", "create", "remember"].includes(
-      result.operation,
-    );
+    const write = [
+      "claim",
+      "release",
+      "note",
+      "comment",
+      "update",
+      "close",
+      "reopen",
+      "addDependency",
+      "create",
+      "remember",
+    ].includes(result.operation);
     // Supported default full-prime output includes memories. The CLI contract tracks whether issue writes change it.
     if (result.operation === "remember") controller.invalidateAll();
+    const dependency =
+      result.operation === "addDependency" && typeof result.target === "object" && !Array.isArray(result.target)
+        ? result.target
+        : undefined;
     const values = references.get(sessionID) ?? new Set<string>();
     const recordKind = ["remember", "recall", "memories"].includes(result.operation) ? "memory" : "task";
     if (["acknowledged", "found", "landed-uncommitted"].includes(result.status)) {
       const reference = result.operation === "comment" ? result.target : result.reference;
       const ids: unknown[] = reference ? [reference] : [];
+      if (dependency) ids.push(dependency.dependsOn);
       if (result.operation === "get") ids.push(...Object.keys(result.issues ?? {}));
       if (result.operation === "find") ids.push(...(result.records ?? []).map((row) => row.id));
       for (const id of ids.filter(isRecoveryID)) values.add(`${recordKind}:${id}`);
@@ -614,15 +631,22 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
 
     const target = result.reference ?? result.target;
     const ids = Array.isArray(target) ? (result.failed?.map(({ id }) => id) ?? target) : [target];
-    const identifiers = ids.filter(isRecoveryID);
+    const identifiers = (dependency ? [dependency.id, dependency.dependsOn] : ids).filter(isRecoveryID);
     const status = result.complete === false ? `${result.status} (incomplete)` : result.status;
     if (write) {
       const detail = `${[result.operation, ...identifiers, ...(result.actor ? [`actor=${result.actor}`] : [])].join(" ")}: ${status}`;
       let readback = "Inspect durable state";
+      if (dependency)
+        readback = `Check the requested directed ${String(dependency.type)} edge with separately authorized access`;
       if (result.operation === "create") readback = "Search for the issue and read it back";
       if (result.operation === "comment") readback = "Check the issue's comments with separately authorized access";
       if (result.operation === "release")
         readback = "Check the issue's current status and assignee with separately authorized access";
+      if (result.operation === "close")
+        readback = "Check the issue status, closure reason and event history with separately authorized access";
+      if (result.operation === "reopen")
+        readback =
+          "Use separately authorized get to check current issue state and native event history to verify attribution and reason. Escalate if event history is unavailable. Reconcile the outcome";
       recordGap(sessionID, `${detail}. ${readback} before another write; do not blindly retry.`);
     } else {
       // Keep status and completeness visible when diagnostics clips a long list of IDs.
