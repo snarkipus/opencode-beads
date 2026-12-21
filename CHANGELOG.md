@@ -25,6 +25,11 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 - Read issue discussions with `beads.thread`, reopen with a reason using `beads.reopen`, and record directed links with `beads.addDependency`.
 - Filter `beads.find` ready and list queries by priority and issue type before the result limit applies.
 
+### Changed
+
+- Guarded writes can return `failed` before any write starts. In particular, `beads.close` refuses an already closed issue. After launch, a missing or mismatched `close_reason` leaves the outcome uncertain.
+- The close permission request now shows `--reason=<text>` rather than `--reason <text>` so Beads treats a leading dash as part of the reason.
+
 ### Fixed
 
 - Verify full issue IDs before targeted writes, creation with `discoveredFrom`, and direct edge reads so an abbreviated ID cannot silently select a longer match. The checks require read permission and are not atomic with a subsequent write.

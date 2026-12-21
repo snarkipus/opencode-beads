@@ -15,6 +15,7 @@ with Beads 1.3.4 and GPT-6.2 Sol (medium) exercised the packaged runtime and
 assets from [the pre-bump source](https://github.com/snarkipus/opencode-beads/commit/70b223eedfa83918785ad37321c9ca6c90872901).
 They covered filtered discovery and discussion, claim/update/release, close and
 reopen, denied and authorized dependency creation, and refusal of unsafe removal.
+The tested archive had SHA-256 `28af9ba2b644a5a15955409fd42d28012354abe4f53df7784be30d908ef464f6`.
 These checks did not exercise every admitted host or live interruption. The
 other host receipts below are inherited.
 
