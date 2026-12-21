@@ -8,9 +8,8 @@ import { beadsGuidance, primeFailureNotice, type RequestCapabilities } from "./g
 export const DEFAULT_CONTEXT_RETRY_MS = 30_000;
 
 /**
- * Re-run prime when a session resumes after this much inactivity. Claude Code's SessionStart hook
- * re-primes on resume; OpenCode has no resume event, so an idle gap stands in for it. Continuous
- * work keeps identical prime text, which keeps provider prompt caches warm.
+ * Refresh on the next eligible request when the gap since last use exceeds this duration.
+ * An idle gap approximates resume without checking for external changes.
  */
 export const DEFAULT_IDLE_REFRESH_MS = 30 * 60_000;
 
@@ -29,7 +28,7 @@ export interface ContextRuntime {
 
 export interface ContextControllerOptions {
   retryMs?: number;
-  /** Refresh prime after this much session inactivity; 0 disables idle refresh. */
+  /** Refresh when the gap between eligible uses exceeds this duration. Zero disables idle expiry. */
   idleRefreshMs?: number;
   now?: () => number;
 }
@@ -103,7 +102,8 @@ export function renderBeadsContext(
  * Supply Beads context through the per-request session context hook.
  *
  * The host can supply fresh transient system parts after compaction; they are not stored in history.
- * Cache guarded prime separately from per-request attribution and capability rendering.
+ * Reuse guarded prime within a session and audience until retirement, idle expiry or retry.
+ * Render attribution and capabilities per request.
  * @param runtime Native probe, prime, and agent-mode adapters.
  * @param directory Project location shared by this controller's loads.
  * @param options Retry and idle refresh timing, with an optional clock override.

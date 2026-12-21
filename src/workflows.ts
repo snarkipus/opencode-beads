@@ -23,7 +23,7 @@ export const WORKFLOWS = {
   blocked: ["Inspect blocked work; distinguish explicit blocked status from dependency blocking.", "DEPENDENCIES"],
   close: ["Close only the requested work with acceptance and validation evidence and closure authority.", "WORKFLOWS"],
   comments: [
-    "Read discussion or append the requested comment/checkpoint without replacing prior notes.",
+    "Read the requested discussion thread with authors and times, or post the requested full-ID comment, not a notes edit. Reconcile uncertain delivery against the thread before considering another write.",
     "RESUMABILITY",
   ],
   compact: [
@@ -35,11 +35,11 @@ export const WORKFLOWS = {
     "ISSUE_CREATION",
   ],
   decision: [
-    "Record the requested decision, rationale and alternatives; reference intended behavior and detailed rationale in their project-owned homes.",
+    "Record rationale and alternatives in the established project home. For explicit Beads decisions, record, list or show structured issues as requested. Distinguish association from supersession; verify links and never infer closure authority.",
     "INTEGRATION_PATTERNS",
   ],
   delete: [
-    "Inspect requested targets and effects, then delete them when inputs and policy permit; a sufficiently specified deletion invocation requests that scoped deletion. Clarify unresolved destructive impact; never substitute deletion for closure or expand cascades.",
+    "Delete only the requested issues. Verify which IDs would be deleted or orphaned, including non-child dependents. Counts alone are insufficient. Stop if scope is unclear or wider than requested; never substitute deletion for closure.",
     "TROUBLESHOOTING",
   ],
   dep: [
@@ -51,11 +51,11 @@ export const WORKFLOWS = {
     "DEPENDENCIES",
   ],
   export: [
-    "Export only the requested scope and destination with current CLI help; distinguish issue interchange from a full backup or memory export.",
+    "Export the requested records to the agreed destination. Treat --include-memories as opt-in and --all as broader. Verify actual contents; avoid unintended disclosure or full-backup claims.",
     "CLI_REFERENCE",
   ],
   import: [
-    "Perform the requested scoped import after inspecting input and current syntax; resolve input, target context and material mode/conflicts, then report counts and partial outcomes. The specified invocation requests the import; disclose stale/upsert and partial-write risks and routing limits. Never initialize, restore or repair implicitly.",
+    "Import only authorized record classes into the intended store. Resolve memory overwrites, stale or missing timestamps and unrelated pending edits first. Verify issues, memories and history; reconcile partial writes before retry.",
     "CLI_REFERENCE",
   ],
   init: [
@@ -68,7 +68,7 @@ export const WORKFLOWS = {
     "CLI_REFERENCE",
   ],
   prime: [
-    "Use supplied current context when available; request a guarded full-context refresh only when authorized and no hold is active.",
+    "Invoke without details to request a guarded refresh of Beads workflow context. Add details for a conversation about prime.",
     "RESUMABILITY",
   ],
   quickstart: [
@@ -80,7 +80,7 @@ export const WORKFLOWS = {
     "WORKFLOWS",
   ],
   "rename-prefix": [
-    "Explain the requested project identifier migration and reference impact using current CLI help; a fully scoped migration request supplies its authority. Require a concrete desired prefix and project scope before migration; do not infer migration or collateral rewrites from a bare explanation-oriented invocation.",
+    "Explain prefix migration by default. For a requested migration, verify project and new prefix, preview scope, then rename and check representative IDs, links and text references. Report leftovers without repairing them.",
     "TROUBLESHOOTING",
   ],
   reopen: [
@@ -92,11 +92,11 @@ export const WORKFLOWS = {
     "RESUMABILITY",
   ],
   search: [
-    "Search issues using supported filters; distinguish issue search from reusable memory search.",
+    "Search issues separately from reusable memory. Use field filters for description or notes, and relevant threads for discussion. Report search limits; a miss does not prove absence.",
     "CLI_REFERENCE",
   ],
   show: [
-    "Read requested issue details, prior notes, acceptance and dependencies without mutating them.",
+    "Read requested fields, notes, acceptance and dependencies without mutation. When discussion matters, read the thread or report the gap; a complete issue batch or comment count is not the thread.",
     "CLI_REFERENCE",
   ],
   stats: [
@@ -251,12 +251,14 @@ export function expandBeadsWorkflowContext(
  * @param diagnostics Capture an invocation-time report; the exact help selector bypasses capture.
  * @param skillPath Packaged skill path used to resolve workflow references.
  * @param signal Plugin lifetime; unload prevents submission, including after an in-flight capture.
+ * @param requestPrimeRefresh Retire the invoking session's context before submitting a bare prime prompt.
  */
 export function createBeadsCommands(
   session: Pick<Plugin.Context["session"], "prompt">,
   diagnostics: (sessionID: string, text?: string) => Promise<string>,
   skillPath = BEADS_SKILL_PATH,
   signal?: AbortSignal,
+  requestPrimeRefresh?: (sessionID: string) => void,
 ): CommandDefinition[] {
   const common = [
     "Workflow commands guide permitted operations, not exact CLI aliases.",
@@ -273,7 +275,12 @@ export function createBeadsCommands(
     description: purpose,
     async execute(input) {
       if (signal?.aborted) throw new Error("Beads workflow unloaded");
-      const instructions = `Invoked command: /oc-beads:${stem}\nRequested outcome: ${purpose}\n${common}\nSupporting guidance: ${JSON.stringify(resolve(dirname(skillPath), "resources", `${resource}.md`))}`;
+      if (stem === "prime" && !input.prompt.text?.trim()) requestPrimeRefresh?.(input.sessionID);
+      const primeGuidance =
+        stem === "prime"
+          ? "\nOnly a live bare /oc-beads:prime requests a guarded load on the next eligible request. Nonblank details are conversational. For a conversational refresh request, suggest invoking the bare command. Use the supplied snapshot or report its limitation. Never claim refresh from the invocation text or run a fallback to manufacture it."
+          : "";
+      const instructions = `Invoked command: /oc-beads:${stem}\nRequested outcome: ${purpose}\n${common}${primeGuidance}\nSupporting guidance: ${JSON.stringify(resolve(dirname(skillPath), "resources", `${resource}.md`))}`;
       await session.prompt({
         ...input.prompt,
         sessionID: input.sessionID,

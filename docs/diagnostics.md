@@ -93,9 +93,10 @@ instructions or refresh those observations.
 
 An initial capture may precede any cached prime or request instrumentation and show
 **Not yet loaded**. That means missing evidence at capture time, not proof that no
-eligible request occurred. Load time/version is preceding, non-atomic provenance;
-age alone is not staleness. Typed writes invalidate context through existing paths;
-shell/external writes are not observed. Successful prime does not certify complete
+eligible request occurred. Load time/version records the preceding load, and age
+alone cannot establish staleness. Potentially landed typed memory writes retire
+cached prime. Shell writes and other external edits can outlive the snapshot.
+Successful prime does not certify complete
 native memory delivery. With Beads 1.4.0, **Loaded** can accompany a native
 skipped-memories notice while the store refuses issue operations pending operator
 consent. Consult the notice and actual operation results before relying on access.

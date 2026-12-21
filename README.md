@@ -10,7 +10,7 @@
 `@snarkipus/opencode-beads` is a maintained OpenCode adapter purpose-built for OpenCode V2 and Code Mode:
 
 - **Typed operations:** compose permissioned operations in the native `beads` code-mode namespace (`find`, `get`, `edges`, `memories`, `recall`, `claim`, `release`, `note`, `comment`, selected-field `update`, `close`, `create`, `remember`). Writes carry the session-and-agent actor and respect OpenCode permissions.
-- **Native context:** attaches guarded native full prime (including persistent memories) on eligible requests, refreshed after compaction and idle resume.
+- **Native context** attaches a guarded full-prime snapshot on eligible requests. Use bare `/oc-beads:prime` to request a refresh.
 - **Delegation and workflows:** adds a scope-bounded `beads-task-agent`, 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics`, and a packaged `oc-beads` skill. Exact assignments stop with their item; authorized batches continue within bounds.
 
 The plugin follows upstream Beads conventions for claims, dependencies, and checkpoints. The installed `bd` CLI still owns issues, initialization, shared skills, store lifecycle, and Dolt sync. Native store opens may migrate; legacy `autoMigrate` is ignored. See [native store behavior](docs/user-guide.md#native-beads-store-behavior).

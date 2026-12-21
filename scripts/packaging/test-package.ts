@@ -709,7 +709,7 @@ try {
   }
   if (
     taskAgentPrompt.includes("Agent Delegation") ||
-    !taskAgentPrompt.includes("Full `bd prime` workflow context is injected") ||
+    !taskAgentPrompt.includes("guarded full `bd prime` workflow snapshot") ||
     !taskAgentPrompt.includes("bd update <id> --claim --json --actor='<executor-actor>' --sandbox") ||
     !taskAgentPrompt.includes("An exact assignment or explicit one-bead mode ends with that bead") ||
     !taskAgentPrompt.includes("already-authorized batch or goal") ||

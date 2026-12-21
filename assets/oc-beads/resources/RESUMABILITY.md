@@ -162,3 +162,13 @@ bd update '<id>' --notes="Current state; decisions; blockers; next action" --act
 ```
 
 The typed `note` operation is append-only. When only typed operations are available, append a labelled current-state handoff and report the typed-only limitation; do not claim replacement occurred. Use the direct shell route only when available and permissioned.
+
+## Recover discussion
+
+Read `bd comments <id> --json --sandbox` in a separately authorized direct
+shell turn when the thread is needed. Show authors and times. A failed read
+is not an empty discussion. Use typed `comment` with a full ID for an authorized
+post; keep task checkpoints in notes. If acknowledgement is lost, separately
+verify the target, executor author, body and available comment ID against the
+thread. Duplicate matches or unavailable evidence leave delivery uncertain.
+Do not repost or switch routes on failure, denial, cancellation or a hold.

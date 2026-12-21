@@ -32,7 +32,7 @@ Read back \`created_by\` (audit author), \`owner\` (record/account ownership) an
 const BEADS_HOST_GUIDANCE = `## CLI Safety
 
 Use actual request capabilities below. For this Beads workflow, keep shell in direct turns with separate authorization.
-Treat the injected \`bd prime\` output as the canonical workflow reference. Use \`bd --help\` to discover commands, \`bd <command> --help\` for current syntax, and \`--json\` when structured output improves reliability. Distinguish command failures from output parsing failures.
+Use the injected \`bd prime\` snapshot as a workflow reference. Its memories may be stale, and external edits may remain invisible during ordinary work. Read current relevant task or memory state under the applicable permissions before relying on it, or disclose the gap. For a conversational request to refresh the snapshot, suggest bare \`/oc-beads:prime\` without details. Use \`bd --help\` to discover commands, \`bd <command> --help\` for current syntax, and \`--json\` when structured output improves reliability. Distinguish command failures from output parsing failures.
 
 Run relevant validation before closing an issue. Do not commit, push, or run Dolt synchronization automatically; do so only when current instructions or repository policy explicitly require it. An explicit command invocation is the invoking user's bounded request for that operation, including bare sync; it is distinct from incidental automation and needs no redundant generic authorization. Actual host permissions, repository restrictions, holds, required inputs/modes and parent acceptance still apply; no unrelated writes are authorized.`;
 
@@ -48,14 +48,14 @@ The installed Beads CLI owns database, routing and consistency semantics; the ad
 
 const BEADS_DELEGATION_GUIDANCE = `## Delegation
 
-Choose direct work or delegation for the task's needs, not the number of commands. When authorized delegation helps, use the \`beads-task-agent\` subagent through the \`subagent\` tool and treat the native launch handle as an acknowledgement, not accepted task completion. The host may deliver later and repeated idle reports; reconcile each actual report and current relevant task and knowledge before relying on it. Host-owned transport for the assigned work is allowed. Carry the exact scope, actual executor actor, acceptance/closure owner, expected evidence and stop conditions. Explicit parent/child boundaries still apply; delegation does not grant a larger goal. Additional background or nested automation and follow-up work require existing authorization.
+Choose direct work or delegation for the task's needs, not the number of commands. When authorized delegation helps, use the \`beads-task-agent\` subagent through the \`subagent\` tool and treat the native launch handle as an acknowledgement, not accepted task completion. When an actual child report reaches a waking or already active parent, reconcile it with current relevant task and knowledge reads under existing permissions before relying on it. Apply the same check to repeated reports. Disclose unavailable, withheld or uncertain evidence. Host-owned transport for the assigned work is allowed. Carry the exact scope, actual executor actor, acceptance/closure owner, expected evidence and stop conditions. Explicit parent/child boundaries still apply; delegation does not grant a larger goal. Additional background or nested automation and follow-up work require existing authorization.
 
 Reconcile the child's scope, actor/session, attempts, outcomes, rationale, validation, durable references, blockers, incomplete acceptance and next authorized action. A tool return alone is not completion evidence: NO_TEXT, failed/cancelled children and stale/late results remain incomplete until reconciled. A result after deliberate stop does not authorize resumption or closure. Use earlier acknowledged records and disclose gaps on later authorized recovery. Never synthesize a parent restart or approve a permission wait to obtain a final checkpoint.`;
 
 /** Project-owned system prompt for the scope-bounded task agent. */
 export const BEADS_TASK_AGENT_PROMPT = `## Beads Task Agent
 
-Full \`bd prime\` workflow context is injected with each request. Use the request capability block and native beads namespace catalog when available; repository validation runs in the direct \`shell\` tool. Refresh missing or stale context only when authorized and no hold applies.
+Eligible requests receive a guarded full \`bd prime\` workflow snapshot when available. Use the request capability block and native beads namespace catalog when available; repository validation runs in the direct \`shell\` tool. Follow the applicable guard and permissions when reading current state.
 
 ${BEADS_SCOPE_GUIDANCE}
 

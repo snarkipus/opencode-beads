@@ -103,6 +103,31 @@ describe("WORKFLOWS catalog", () => {
 });
 
 describe("createBeadsCommands submission", () => {
+  test.each([
+    ["comments", /thread/, /bd comments/],
+    ["decision", /supersession/, /--type decision/],
+    ["search", /description/, /--notes-contains/],
+    ["show", /discussion/, /--include-comments[\s\S]*authors and timestamps/],
+    ["delete", /non-child dependents/, /orphan/],
+    ["export", /--include-memories/, /--all/],
+    ["import", /pending edits/, /--allow-stale/],
+    ["rename-prefix", /preview/i, /text references/],
+  ] as const)("%s delivers its scope check and a matching reference", async (stem, check, detail) => {
+    const prompt = recordPrompt();
+    const skill = resolve("assets/oc-beads/SKILL.md");
+    const name = `oc-beads:${stem}`;
+    const command = createBeadsCommands({ prompt }, async () => "unused", skill).find((c) => c.name === name)!;
+    const input = invocation("explain");
+    await command.execute(input);
+    const instructions = expectSubmission(prompt.mock.calls[0]![0], input, `/${name} explain`);
+    expect(instructions).toMatch(check);
+    expect(instructions).toContain("explanation without the operation");
+    expect(instructions).toContain("without bypass");
+    const path = join(dirname(skill), "resources", `${WORKFLOWS[stem][1]}.md`);
+    expect(instructions).toContain(JSON.stringify(path));
+    expect(await readFile(path, "utf8")).toMatch(detail);
+  });
+
   test("submits each workflow's compact invocation with its advertised purpose and installed paths", async () => {
     const prompt = recordPrompt();
     const diagnostics = mock(async () => "unused");

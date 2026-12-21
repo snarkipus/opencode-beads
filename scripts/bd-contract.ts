@@ -533,7 +533,7 @@ export async function runContract(root: string): Promise<number> {
     }
     const issuePrime = await attempt("prime after issue updates", repo, ["prime", "--full"]);
     console.log(
-      `observed prime issue comparison: ${JSON.stringify({ equal: initialFullPrime === issuePrime, conclusion: "bounded observation only; retain conservative issue-write invalidation" })}`,
+      `observed prime issue comparison: ${JSON.stringify({ equal: initialFullPrime === issuePrime, conclusion: "bounded fixture observation; reassess memory-only invalidation if supported prime content changes" })}`,
     );
     const discovered = issueId(
       await attemptJson("bd create --deps discovered-from", repo, [

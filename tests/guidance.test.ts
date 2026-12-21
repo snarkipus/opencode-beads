@@ -82,7 +82,10 @@ describe("project-owned agent guidance", () => {
       expect(guidance).toContain("incidental automation");
     }
     expect(primary).toContain("`beads-task-agent` subagent through the `subagent` tool");
-    expect(primary).toContain("later and repeated idle reports");
+    expect(primary).toContain("a waking or already active parent");
+    expect(primary).toContain("current relevant task and knowledge reads under existing permissions");
+    expect(primary).toContain("Apply the same check to repeated reports");
+    expect(primary).toContain("Disclose unavailable, withheld or uncertain evidence");
     expect(primary).toContain("launch handle as an acknowledgement, not accepted task completion");
     expect(primary).toContain("Host-owned transport");
     expect(BEADS_TASK_AGENT_PROMPT).toContain("additional background or nested automation");

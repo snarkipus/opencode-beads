@@ -72,3 +72,26 @@ temporary execution checklists stay local unless they change a decision or must
 survive resumption. Existing user and repository instructions remain in force;
 an integration does not grant new authority to create issues, mutate other
 records, or broaden a task.
+
+## Decision records
+
+Use the established project destination unless a structured Beads record is
+requested. Clarify an unknown destination or missing title or rationale. Keep
+supplied alternatives and affected work. Never substitute a task.
+
+Choose supported operations before acting. Where typed tools lack a capability,
+use only separately authorized direct shell outside execute, with installed help,
+current guards, sandbox and the actual executor actor for writes. Stop dependent
+work on failure, refusal or cancellation; never switch routes to bypass it.
+
+- Discover with `bd list --type decision`; include `--all` for history including
+  retired decisions. Check limits. Show the requested record, rationale and links.
+- Check affected IDs first. Use `bd create --type decision` with the title and
+  structured description. Read back the ID before adding requested `related`
+  links. If linking fails, report the created ID and incomplete association;
+  reconcile effects before retrying. Do not create a duplicate.
+- Creating a replacement does not authorize closure. Only for authorized retirement
+  use `bd supersede <old> --with <new>`. Verify both statuses and the supersedes
+  relationship from both ends. Do not assume the predecessor got a close reason
+  or rationale comment. Preserve requested audit evidence within authority and
+  report any missing step.

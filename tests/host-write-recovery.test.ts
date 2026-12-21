@@ -1,87 +1,75 @@
 import { expect, mock, test } from "bun:test";
 import { setupBeads } from "../src/host";
-import type { ContinuityHost } from "../src/continuity";
-import { Error as ToolError, type Info, type ToolContext } from "@opencode/plugin/promise/tool";
+import { Error as ToolError } from "@opencode/plugin/promise/tool";
 import { executorActor } from "../src/continuity";
 import { PrimeProcessError } from "../src/prime";
 import { type ContextEvent, createHost, toolFixture, nonCodeMode, invocation, sessionInfo } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
 
-test("normal adapter writes invalidate location caches once and compaction only carries acknowledged references/gaps", async () => {
-  const f = createHost();
-  const tools: Info[] = [];
-  let after: (event: any) => unknown = () => {};
-  const disposed = mock(async () => {});
-  Object.assign(f.ctx, {
-    tool: {
-      hook: async (_name: string, callback: typeof after) => {
-        after = callback;
-        return { dispose: disposed };
-      },
-    },
-  });
-  const host = {
-    location: { directory: "/project", project: { directory: "/project" } },
-    permission: { assert: mock(async () => {}) },
-    session: { get: async () => sessionInfo("/project") },
-    tool: {
-      transform: async (callback: (editor: { namespace(input: unknown): void; add(tool: Info): void }) => void) => {
-        callback({ namespace: () => {}, add: (tool) => tools.push(tool) });
-        return { dispose: disposed };
-      },
-    },
-  } as unknown as ContinuityHost & { tool: { transform: any } };
-  let output = "BEFORE";
-  const prime = mock(async () => output);
-  const acknowledged = mock(() => {});
-  const bd = mock(async (_cwd: string, args: readonly string[]) => {
-    if (args[0] === "version") return "1.3.1";
-    if (args[0] === "context")
-      return '{"beads_dir":"/project/.beads","backend":"dolt","dolt_mode":"embedded","database":"beads"}';
-    return '{"key":"lesson","value":"validated finding","action":"remembered","committed":false,"commit_error":"not committed"}';
-  });
-  Object.assign(f.ctx, {
-    location: host.location,
-    permission: host.permission,
-    tool: { ...f.ctx.tool, ...host.tool },
-  });
-  Object.assign(f.ctx.session, host.session);
-  const cleanup = await setupBeads(f.ctx, {
-    runtime: { guard: async () => ({ kind: "ready" }), prime },
-    continuityQualified: true,
-    continuity: {
-      bd,
-      acknowledged,
-      realpath: async (path) => path,
-    },
-  });
-  await f.request("s1", "build");
-  await f.request("s2", "build");
-  const tool = tools.find((tool) => tool.name === "remember")!;
-  const context = {
-    sessionID: "s1",
-    agent: "worker",
-    messageID: "m1",
-    id: "c1",
-    signal: new AbortController().signal,
-    progress: async () => {},
-  } as unknown as ToolContext;
-  const result = await tool.execute({ key: "lesson", text: "validated finding" }, context);
-  await after({ ...context, tool: "beads_remember", status: "completed", result });
-  await after({ ...context, tool: "execute", status: "completed", result });
-  expect(acknowledged).toHaveBeenCalledTimes(1);
-  expect(bd.mock.calls.filter(([, args]) => args[0] === "remember")).toHaveLength(1);
-  output = "AFTER";
-  expect((await f.request("s2", "build"))[0]).toContain("AFTER");
-  const count = bd.mock.calls.length;
-  const event: ContextEvent = { sessionID: "s1", agent: "build", system: [] };
-  await f.hooks.get("compaction")!(event);
-  expect(event.system[1]?.text).toContain("memory:lesson");
-  expect(event.system[1]?.text).toContain("landed-uncommitted");
-  expect(bd).toHaveBeenCalledTimes(count);
-  await cleanup();
-  expect(disposed).toHaveBeenCalledTimes(2);
-});
+test.each(["acknowledged", "uncertain", "landed-uncommitted"] as const)(
+  "typed memory writes with %s status refresh cached sessions once and retain recovery evidence",
+  async (outcome) => {
+    const f = createHost();
+    const disposed = mock(async () => {});
+    const t = toolFixture(f, disposed);
+    const acknowledged = mock(() => {});
+    const permission = mock(async () => {});
+    Object.assign(f.ctx, {
+      location: { directory: "/project", project: { directory: "/project" } },
+      permission: { assert: permission },
+    });
+    Object.assign(f.ctx.session, { get: async () => sessionInfo("/project") });
+    let output = "BEFORE";
+    const prime = mock(async () => output);
+    const bd = mock(async (_cwd: string, args: readonly string[]) => {
+      if (args[0] === "version") return "1.3.1";
+      if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
+      if (outcome === "uncertain") throw new PrimeProcessError(1, "interrupted", "fixture");
+      return JSON.stringify({
+        key: "lesson",
+        value: "validated finding",
+        action: "remembered",
+        committed: outcome === "acknowledged",
+      });
+    });
+    const cleanup = await setupBeads(f.ctx, {
+      runtime: { guard: async () => ({ kind: "ready" }), prime },
+      continuityQualified: true,
+      continuity: { bd, acknowledged, realpath: async (path) => path },
+    });
+    await f.request("s1", "build");
+    await f.request("s2", "build");
+    const context = invocation("s1", "worker");
+    const tool = t.tools.find((tool) => tool.name === "remember")!;
+    const result = await tool.execute({ key: "lesson", text: "validated finding" }, context);
+    expect(result.output).toMatchObject({ status: outcome, actor: executorActor(context) });
+    expect(permission).toHaveBeenCalledWith(
+      expect.objectContaining({ agent: context.agent, sessionID: context.sessionID }),
+    );
+    for (const tool of ["beads_remember", "execute"])
+      await t.after({ ...context, ...nonCodeMode, tool, input: {}, status: "completed", result });
+    expect(acknowledged).toHaveBeenCalledTimes(1);
+    expect(bd.mock.calls.filter(([, args]) => args[0] === "remember")).toHaveLength(1);
+    expect(prime).toHaveBeenCalledTimes(2);
+    output = "AFTER";
+    expect((await f.request("s2", "build"))[0]).toContain("AFTER");
+    expect((await f.request("s1", "build"))[0]).toContain("AFTER");
+    expect((await f.request("s2", "build"))[0]).toContain("AFTER");
+    expect(prime).toHaveBeenCalledTimes(4);
+    const count = bd.mock.calls.length;
+    const event: ContextEvent = { sessionID: "s1", agent: "build", system: [] };
+    await f.hooks.get("compaction")!(event);
+    if (outcome !== "uncertain") expect(event.system[1]?.text).toContain("memory:lesson");
+    if (outcome !== "acknowledged") {
+      expect(event.system[1]?.text).toContain(`actor=${executorActor(context)}: ${outcome}`);
+      expect(event.system[1]?.text).toContain("Inspect durable state before another write");
+    }
+    expect(bd).toHaveBeenCalledTimes(count);
+    expect(prime).toHaveBeenCalledTimes(4);
+    await cleanup();
+    expect(disposed).toHaveBeenCalledTimes(2);
+  },
+);
 
 test("retains unresolved write identities across partial reads, interruption and recovery", async () => {
   const f = createHost();
@@ -290,7 +278,7 @@ test("retains unresolved write identities across partial reads, interruption and
   }
 });
 
-test("acknowledged task writes retain task references without a redundant cue; unrelated errors do not refresh prime", async () => {
+test("routine and uncertain issue outcomes preserve cached prime and retain distinct recovery evidence", async () => {
   const f = createHost();
   const t = toolFixture(f);
   const prime = mock(async () => "PRIME");
@@ -310,11 +298,13 @@ test("acknowledged task writes retain task references without a redundant cue; u
         if (args[0] === "comments")
           return JSON.stringify({ id: "comment-fixture-id", issue_id: args[2], author: args[4], text: args.at(-1) });
         if (args[0] === "unclaim") return '[{"id":"task-3","status":"open"}]';
+        if (args[1] === "task-4") throw new PrimeProcessError(1, "interrupted", "fixture");
         return '[{"id":"task-1","notes":"evidence"}]';
       },
     },
   });
   await f.request("s1", "build");
+  await f.request("s2", "build");
   await t.after({
     ...invocation("s1", "build"),
     ...nonCodeMode,
@@ -324,17 +314,24 @@ test("acknowledged task writes retain task references without a redundant cue; u
     error: new ToolError({ message: "test failed" }),
   });
   expect(await f.request("s1", "build")).toHaveLength(1);
-  expect(prime).toHaveBeenCalledTimes(1);
+  expect(prime).toHaveBeenCalledTimes(2);
   const context = invocation("s1", "build");
   await t.tools.find((tool) => tool.name === "note")!.execute({ id: "task-1", text: "evidence" }, context);
   expect(await f.request("s1", "build")).toHaveLength(1);
   expect(prime).toHaveBeenCalledTimes(2);
   await t.tools.find((tool) => tool.name === "comment")!.execute({ id: "task-2", text: "discussion" }, context);
   expect(await f.request("s1", "build")).toHaveLength(1);
-  expect(prime).toHaveBeenCalledTimes(3);
+  expect(prime).toHaveBeenCalledTimes(2);
   await t.tools.find((tool) => tool.name === "release")!.execute({ id: "task-3" }, context);
   expect(await f.request("s1", "build")).toHaveLength(1);
-  expect(prime).toHaveBeenCalledTimes(4);
+  expect(prime).toHaveBeenCalledTimes(2);
+  const uncertain = await t.tools
+    .find((tool) => tool.name === "note")!
+    .execute({ id: "task-4", text: "partial" }, context);
+  expect(uncertain.output).toMatchObject({ status: "uncertain", actor: executorActor(context) });
+  expect((await f.request("s1", "build"))[1]).toContain(`note task-4 actor=${executorActor(context)}: uncertain`);
+  expect(await f.request("s2", "build")).toHaveLength(1);
+  expect(prime).toHaveBeenCalledTimes(2);
   const event: ContextEvent = { sessionID: "s1", agent: "build", system: [] };
   await f.hooks.get("compaction")!(event);
   expect(event.system[1]?.text).toContain("task:task-1");

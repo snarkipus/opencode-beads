@@ -87,13 +87,13 @@ test.each(["running", "failed", "cancelled", "NO_TEXT", "partial"] as const)(
     expect(prompt).not.toHaveBeenCalled();
     expect(synthetic).not.toHaveBeenCalled();
     const recovered = await f.request("parent", "build");
-    expect(prime).toHaveBeenCalledTimes(3);
+    expect(prime).toHaveBeenCalledTimes(2);
     expect(recovered[1]).toContain("may only acknowledge launch or follow-up");
     expect(recovered[1]).toContain("actual reports or results");
     expect(recovered[1]).not.toContain("A child returned");
     // Child context is isolated; a parent-side result does not change its actor/cache.
     expect(await f.request("child", "beads-task-agent")).toHaveLength(1);
-    expect(prime).toHaveBeenCalledTimes(3);
+    expect(prime).toHaveBeenCalledTimes(2);
     await cleanup();
   },
 );

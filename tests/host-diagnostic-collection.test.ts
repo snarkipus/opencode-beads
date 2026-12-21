@@ -303,7 +303,9 @@ test("registered diagnostics handles exact selectors locally and replays capture
     ]) {
       const input = { ...c.invocation, prompt: { ...c.invocation.prompt, text } };
       const beforeCalls = bd.mock.calls.length;
+      const beforePrime = prime.mock.calls.length;
       await c.commands().get("oc-beads:diagnostics")!.execute(input);
+      expect(prime).toHaveBeenCalledTimes(beforePrime);
       const sent = c.prompt.mock.calls.at(-1)![0];
       const snapshot = (sent.metadata as { ocBeadsWorkflow: { instructions: string } }).ocBeadsWorkflow;
       const selector = text.trim().toLowerCase();
@@ -338,11 +340,11 @@ test("registered diagnostics handles exact selectors locally and replays capture
       expect(sent.text).toBe(`/oc-beads:diagnostics${text ? `${/[\r\n]/.test(text) ? "\n" : " "}${text}` : ""}`);
       expect(sent.files).toBe(input.prompt.files);
       expect(sent.delivery).toBe(input.delivery);
-      if (!prime.mock.calls.length) {
-        const system = await f.request("s1", "build");
-        expect(system.join("\n")).toContain("PRIME INCLUDING MEMORY");
-        expect(prime).toHaveBeenCalledWith(f.ctx.location.directory, ["--full"]);
-      }
+      // The ordinary context hook loads prime after the preceding iteration's compaction.
+      const system = await f.request("s1", "build");
+      expect(system.join("\n")).toContain("PRIME INCLUDING MEMORY");
+      expect(prime).toHaveBeenCalledTimes(beforePrime + 1);
+      expect(prime).toHaveBeenLastCalledWith(f.ctx.location.directory, ["--full"]);
       const count = bd.mock.calls.length;
       const stored = storedUserMessage("presented", String(sent.text), {
         ocBeadsWorkflow: { version: 1, ...snapshot },
