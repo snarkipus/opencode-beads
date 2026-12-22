@@ -711,8 +711,21 @@ function normalize(operation: Operation, d: Data, stdout: string, actor: string)
 }
 
 /**
- * Check the shared issue-row shape and identity before checking the requested effect.
- * Create also accepts a bare object and reports its generated ID. Successful replies retain the raw row.
+ * Require one valid issue row and retain its original fields.
+ * @param value - Parsed CLI reply, still untrusted.
+ * @param allowBare - Whether the operation accepts a bare issue object.
+ * @throws If the reply does not contain exactly one usable issue.
+ */
+function decodeSingleIssue(value: unknown, allowBare = false): Data & { id: string } {
+  let row: unknown;
+  if (allowBare && record(value)) row = value;
+  else if (Array.isArray(value) && value.length === 1) row = value[0];
+  if (!isIssue(row)) return fail();
+  return row;
+}
+
+/**
+ * Check the issue identity and requested effect. Create reports the generated ID.
  *
  * @param operation - Operation that reads or acknowledges a single issue row.
  * @param d - Validated request, with a single requested ID for get.
@@ -729,11 +742,7 @@ function decodeIssueReply(
   value: unknown,
   actor: string,
 ): Partial<ContinuityResult> {
-  let row: unknown;
-  if (operation === "create" && record(value)) row = value;
-  else if (Array.isArray(value) && value.length === 1 && record(value[0])) row = value[0];
-
-  if (!isIssue(row)) return fail();
+  const row = decodeSingleIssue(value, operation === "create");
   if (operation !== "create" && row.id !== d.id) return fail();
 
   switch (operation) {
@@ -830,6 +839,37 @@ function failureDetail(error: unknown): string {
  */
 function isExpectedCliFailure(error: unknown): error is PrimeProcessError | PrimeTimeoutError | CliReplyError {
   return error instanceof PrimeProcessError || error instanceof PrimeTimeoutError || error instanceof CliReplyError;
+}
+
+/**
+ * Recognize the native schema migration consent refusal from its structured diagnostic.
+ * @param error - Unsuccessful CLI invocation whose stderr may carry the consent response.
+ */
+function requiresMigrationDecision(error: PrimeProcessError): boolean {
+  try {
+    const reply = parseCliJson(error.stderr);
+    return record(reply) && record(reply.migrate_consent) && reply.migrate_consent.human_decision_required === true;
+  } catch (parseError) {
+    if (!(parseError instanceof CliReplyError)) throw parseError;
+    return false;
+  }
+}
+
+/**
+ * Describe actionable read failures without exposing CLI streams or parser diagnostics.
+ * @param error - Rejection from the runner or reply decoder.
+ * @param source - Private read that failed.
+ * @returns A fixed diagnostic for a timeout or migration refusal, otherwise undefined.
+ */
+function privateReadFailureDetail(error: unknown, source: "preflight" | "thread"): string | undefined {
+  if (error instanceof PrimeTimeoutError)
+    return source === "preflight"
+      ? "Issue preflight timed out while reading the requested issue."
+      : "The Beads CLI timed out while reading the discussion.";
+  if (error instanceof PrimeProcessError && requiresMigrationDecision(error)) {
+    const subject = source === "preflight" ? "Issue preflight" : "Discussion lookup";
+    return `${subject} requires an operator decision on Beads schema migration. Ask the operator whether to migrate or use a Beads version compatible with the current schema.`;
+  }
 }
 
 /**
@@ -1013,7 +1053,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         ): Partial<ContinuityResult> {
           // Either stream or a JSON parser diagnostic may contain issue fields and comment text.
           if (operation === "thread")
-            return { status: "failed", detail: "The Beads CLI did not return a usable discussion" };
+            return {
+              status: "failed",
+              detail: privateReadFailureDetail(error, "thread") ?? "The Beads CLI did not return a usable discussion",
+            };
           if (transition) return { status: "uncertain", detail: uncertainty };
           const failure = {
             status: failureStatus(operation, write, error, data.id),
@@ -1056,8 +1099,8 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           try {
             const stdout = await bd(directory, args, options);
             signal.throwIfAborted();
-            const { issue } = decodeIssueReply("get", { id: args[1] }, parseCliJson(stdout), actor);
-            if (!issue) return "Issue preflight could not verify the exact requested ID.";
+            const issue = decodeSingleIssue(parseCliJson(stdout));
+            if (issue.id !== args[1]) return "Issue preflight returned a different issue ID.";
             if (!transition) return undefined;
             if (operation === "close") {
               if (typeof issue.status !== "string" || !issue.status.trim())
@@ -1068,8 +1111,12 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             return "Reopen requires the requested issue to be closed. The preflight did not establish a closed state.";
           } catch (error) {
             signal.throwIfAborted();
-            if (!isExpectedCliFailure(error)) throw error;
-            return "Issue preflight did not return one usable issue with the exact requested ID.";
+            const detail = privateReadFailureDetail(error, "preflight");
+            if (detail !== undefined) return detail;
+            if (error instanceof CliReplyError) return "Issue preflight did not return one usable issue.";
+            if (error instanceof PrimeProcessError)
+              return "Issue preflight failed because the Beads CLI could not read the requested issue.";
+            throw error;
           }
         }
 
