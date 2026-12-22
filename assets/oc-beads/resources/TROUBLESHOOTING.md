@@ -55,7 +55,7 @@ automatically. Preserve the diagnostic and ask the authorized owner to choose a
 supported recovery. The plugin's context guard is not permission to bypass the
 same restriction through a shell command.
 
-For a Beads 1.4.0 schema refusal, report the native detail and defer the one-way
+If Beads requires schema migration consent, report the native detail and defer the one-way
 upgrade to the operator. The operator backs up outside `.beads/` with the
 existing CLI before upgrading, coordinates shared clients, and designates one
 migrating clone per synced database. `bd migrate schema` gives consent without

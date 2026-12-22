@@ -3,7 +3,12 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMissingIssue, matchesAssigneeView } from "../scripts/bd-contract";
+import {
+  isMissingIssue,
+  matchesAssigneeView,
+  matchesCommentReceipt,
+  matchesReleaseReceipt,
+} from "../scripts/bd-contract";
 import { PrimeProcessError } from "../src/prime";
 
 test("named assignee views require the native list shape and expected issue", () => {
@@ -15,6 +20,40 @@ test("named assignee views require the native list shape and expected issue", ()
     expect(matchesAssigneeView([{ id: "contract-1" }], view, "contract-1")).toBe(true);
     expect(matchesAssigneeView({ id: "contract-1" }, view, "contract-1")).toBe(false);
     expect(matchesAssigneeView([{ id: "contract-2" }], view, "contract-1")).toBe(false);
+  }
+});
+
+test("comment receipt requires a nonblank ID and exact attribution and text", () => {
+  const issue = "contract-1";
+  const author = "contract-writer";
+  const text = "  submitted evidence\n";
+  const receipt = { id: "comment-1", issue_id: issue, author, text };
+  expect(matchesCommentReceipt(receipt, issue, author, text)).toBe(true);
+  for (const changed of [
+    { id: "" },
+    { id: " \n\t" },
+    { issue_id: "contract-2" },
+    { author: "another-writer" },
+    { text: text.trim() },
+  ]) {
+    expect(matchesCommentReceipt({ ...receipt, ...changed }, issue, author, text)).toBe(false);
+  }
+  expect(matchesCommentReceipt([receipt], issue, author, text)).toBe(false);
+});
+
+test("release receipt requires one matching open and unassigned issue", () => {
+  const id = "contract-1";
+  const row = { id, status: "open" };
+  expect(matchesReleaseReceipt([row], id)).toBe(true);
+  for (const value of [
+    row,
+    [],
+    [row, row],
+    [{ ...row, id: "contract-2" }],
+    [{ ...row, assignee: "contract-writer" }],
+    [{ ...row, status: "in_progress" }],
+  ]) {
+    expect(matchesReleaseReceipt(value, id)).toBe(false);
   }
 });
 

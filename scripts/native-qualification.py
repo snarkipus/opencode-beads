@@ -5,7 +5,7 @@ import argparse
 import base64
 from contextlib import contextmanager
 import errno
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
@@ -108,6 +108,15 @@ def stop_group(pgid, errors):
 def require(condition, detail):
     if not condition:
         raise RuntimeError(detail)
+
+
+def verify_note_resources(resources, sid, issue, marker):
+    # The canary creates its sessions with the build agent.
+    suffix = sha256((sid + "\0build").encode()).hexdigest()[:12]
+    require(resources == [
+        f"bd show {issue} --json --sandbox",
+        f"bd update {issue} --append-notes {marker} --json --actor opencode:build:{suffix} --sandbox",
+    ], "Unexpected permission resources; will not reply")
 
 
 def digest(path):
@@ -445,9 +454,9 @@ class Probe:
 
         request = self.until(pending, "No typed permission wait observed (model unavailable or did not call note)", Blocked)
         self.save("stop-request", request)
-        require(request["sessionID"] == sid and request["save"] == [] and request["source"]["type"] == "tool"
-                and len(request["resources"]) == 1 and request["resources"][0].startswith(f"bd update {self.issue} --append-notes "),
+        require(request["sessionID"] == sid and request["save"] == [] and request["source"]["type"] == "tool",
                 "Unexpected permission target; will not reply")
+        verify_note_resources(request["resources"], sid, self.issue, marker)
         self.save("stop-processes-at-pending", self.owned_bd_processes())
         require(self.session(sid, "/interrupt", {}, "stop-interrupt")["interrupted"], "Stop did not interrupt")
         before = self.wait_model(sid, "stop")

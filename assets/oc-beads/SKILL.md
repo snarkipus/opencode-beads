@@ -170,9 +170,9 @@ Examples assume a project policy prohibiting automatic remote updates and includ
 Native Beads owns store opening, schema bounds and upgrade semantics; ordinary
 full prime may open or migrate a store. The plugin adds no migration command.
 Agent-initiated migration or repair still requires explicit applicable authority.
-Prime can load workflow text while Beads 1.4.0 refuses store access, with a native
-notice that persistent memories were skipped. Respect that notice and defer schema
-consent to the operator.
+When a schema upgrade requires consent, prime can load workflow text while
+Beads refuses issue operations. Respect the native notice that persistent
+memories were skipped and defer schema consent to the operator.
 
 ## Validation, handoff, and stopping
 

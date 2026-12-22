@@ -18,6 +18,22 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.8.2]
+
+### Changed
+
+- Update the development SDK to 2.6.7 without changing the minimum supported version.
+- Add support for OpenCode 2.6.7 while retaining previously supported hosts.
+- Validate the Beads CLI contract through 1.4.2. The minimum remains 1.3.1.
+- Clarify plugin installation and native store upgrade instructions.
+
+### Fixed
+
+- When diagnostics cannot confirm the Beads CLI version, suggest running `bd version` first instead of assuming the CLI is missing or the workspace is faulty.
+- Align Code Mode input schemas with existing checks that reject whitespace-only text.
+- Identify which issue lookup failed before `beads.addDependency` runs (`id` or `dependsOn`) without exposing CLI output.
+- Fix TypeScript resolution when the SDK’s Effect dependency is not hoisted.
+
 ## [2.8.1]
 
 ### Fixed
@@ -594,7 +610,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.1...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.2...HEAD
+[2.8.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.2
 [2.8.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.1
 [2.8.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.0
 [2.7.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.7.0

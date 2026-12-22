@@ -23,9 +23,9 @@ compatibility records where needed.
 
 ## Installation details
 
-Install the [`bd` CLI](https://github.com/gastownhall/beads/blob/main/docs/getting-started/installation.md) once on the host, then run `git init` (only when the directory is not already a Git worktree) and `bd init` in each project. `bd init` owns project initialization and creates the canonical shared Beads skill at `.agents/skills/beads`, which OpenCode discovers. It also writes a minimal Beads section to `AGENTS.md` that points to `bd prime`, the same pointer Beads gives Claude Code in `CLAUDE.md`. The plugin additionally owns its packaged `oc-beads` skill; it does not write startup files or change `.agents/skills/beads/SKILL.md`. The plugin does not install or upgrade `bd`.
+Install the [`bd` CLI](https://github.com/gastownhall/beads/blob/main/docs/getting-started/installation.md) once on the host, then run `bd version` to confirm the installed version. In a project without a Beads workspace, run `git init` if needed, then `bd init`. `bd init` owns project initialization and creates the canonical shared Beads skill at `.agents/skills/beads`, which OpenCode discovers. It also writes a minimal Beads section to `AGENTS.md` that points to `bd prime`, the same pointer Beads gives Claude Code in `CLAUDE.md`. The plugin additionally owns its packaged `oc-beads` skill; it does not write startup files or change `.agents/skills/beads/SKILL.md`. The plugin does not install or upgrade `bd`.
 
-An exact version pin such as `"plugins": ["@snarkipus/opencode-beads@2.8.1"]` is recommended. To follow stable releases, use `"plugins": ["@snarkipus/opencode-beads@latest"]` and check the resolved version before upgrading. `"plugins": ["@snarkipus/opencode-beads@next"]` is a separate historical beta channel, not a promise of a newer or compatible release. Update the pin explicitly when upgrading; an unpinned entry is less reproducible. OpenCode 1.x plugins are not supported; use 0.10.x or earlier there.
+An exact version pin such as `"plugins": ["@snarkipus/opencode-beads@2.8.2"]` is recommended. To follow stable releases, use `"plugins": ["@snarkipus/opencode-beads@latest"]` and check the resolved version before upgrading. Update the pin explicitly when upgrading; an unpinned entry is less reproducible. OpenCode 1.x plugins are not supported; use 0.10.x or earlier there.
 
 After installing, `opencode debug agents` lists `beads-task-agent`, and `/oc-beads:diagnostics` reports the loaded package and host versions, native registration and observed capabilities. Discover `beads` through `execute` on a host and agent with the required permissions.
 
@@ -37,7 +37,7 @@ Plugin options use the object form:
 {
   "plugins": [
     {
-      "package": "@snarkipus/opencode-beads@2.8.1",
+      "package": "@snarkipus/opencode-beads@2.8.2",
       "options": { "luna": true }
     }
   ]
@@ -55,15 +55,15 @@ Plugin options use the object form:
 
 ## Upgrading
 
-Check the [supported versions](../README.md#supported-versions) first. If your host is outside the supported range, upgrade OpenCode before changing the plugin pin. Replace the existing plugin entry instead of stacking a second version, then check `opencode debug agents` and `/oc-beads:diagnostics`. OpenCode upgrades and plugin installation remain operator-owned actions; existing exact pins are never upgraded automatically. Existing exact 1.x and beta pins remain available.
+Check the [supported versions](../README.md#supported-versions) first. If your host is outside the supported range, upgrade OpenCode before changing the plugin pin. Replace the existing plugin entry instead of stacking a second version, then check `opencode debug agents` and `/oc-beads:diagnostics`. OpenCode upgrades and plugin installation remain operator-owned actions; existing exact pins are never upgraded automatically.
 
-### Upgrading to 2.8.1
+### Upgrading to 2.8.2
 
-- **Plugin 2.8.1** improves typed tool discovery and explains why issue checks and discussion reads failed. From 2.8.0, update the pin; no configuration changes are required.
+- **From 2.8.0 or 2.8.1**, update the plugin pin. No configuration changes are required.
 - **Plugin 2.8.0** adds discussion reads, reasoned reopening, dependency creation and filtered discovery. Use full issue IDs: guarded operations reject abbreviations. It retains the [same supported hosts](#compatibility) as 2.7.0 and requires `bd` `1.3.1` through `1.x`.
-- **From 2.2.x through 2.7.0**, confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.8.1`, and verify with `/oc-beads:diagnostics`.
+- **From 2.2.x through 2.7.0**, confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.8.2`, and verify with `/oc-beads:diagnostics`.
 - **Before upgrading from OpenCode 2.6.4 or earlier to 2.6.5 or later**, let active work finish and keep a consistent backup of the OpenCode database. Reverting the binary alone can leave pending sessions asleep because 2.6.4 does not recognize the [new restart markers](compatibility-evidence.md#opencode-265-native-qualification). This is not a Beads migration.
-- **If also upgrading to Beads 1.4.0**, follow the [native store procedure](#native-beads-store-behavior) before replacing the CLI or starting a session with it.
+- **If also upgrading to Beads 1.4.0 through 1.4.2**, follow the [native store procedure](#native-beads-store-behavior) before replacing the CLI or starting a session with it.
 - **Legacy `autoMigrate`:** existing `true`/`false` values are accepted and ignored without warnings and can be removed from configuration.
 - **Snapshot limitation:** upgrading does not reconstruct workflow guidance made inaccessible by the [known model-switch limitation](../README.md#known-limitations).
 
@@ -106,13 +106,44 @@ Before prime and typed operations, the plugin checks `bd version` against minimu
 
 Diagnostics may read a bounded `.local_version` witness as an informational recorded CLI value. Neither equality nor difference affects health or admission or establishes schema state, completed maintenance or pending migrations. A difference points to native upgrade guidance, not sync or migration; a genuinely unavailable or incompatible running CLI is still unhealthy. Admission and ordinary context loading do not read the witness. Native Beads owns schema bounds, store opening, migrations and upgrade/adoption semantics. Ordinary `bd prime --full` includes native persistent memories and may open or migrate a local store according to native behavior. The plugin does not guarantee migration-free context. An OpenCode session can be the first native store open after a `bd` upgrade; follow the native backup-before-upgrade procedure linked below. A successful prime can include a native partial-availability notice; its output is preserved and success does not certify complete memory delivery or store health.
 
-Follow the [Beads 1.3.4 upgrade procedure](https://github.com/gastownhall/beads/blob/7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde/docs/getting-started/upgrading.md), including backup with the old binary before upgrading and coordination for shared stores. The plugin does not run automatic migration, repair, bootstrap, update or synchronization commands. Agent-initiated administration still requires an explicit applicable request and normal permissions. Native open semantics do not grant extra administrative authority.
+The plugin leaves migration, repair, bootstrap, updates and synchronization to
+explicitly authorized administration. Native store opens follow Beads’ own
+rules even during an ordinary session. Before replacing an older CLI, read the
+[Beads upgrade guide](https://github.com/gastownhall/beads/blob/7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde/docs/getting-started/upgrading.md)
+and the release notes for your target version. Back up with the existing CLI first.
 
-For **Beads 1.4.0**, back up outside `.beads/` with the existing CLI before installing the new one. Existing stores that require the one-way schema upgrade refuse reads and writes until the operator consents. `bd migrate schema` itself gives consent and runs without another prompt. Keep `BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` unset during routine use. Those variables provide standing consent for the applicable store route, so even an ordinary command can migrate it. An agent should preserve the CLI refusal and defer to the operator's decision without enabling either variable or starting migration in response to the hint. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+### Moving an existing store from Beads 1.3.x to 1.4.0 through 1.4.2
 
-Coordinate all clients that share a store and keep older CLIs away from migrated data. For a database shared by Dolt sync, designate one clone to migrate it and follow the upstream handoff order for the remaining clones. On a shared server, migrate once per database. The upstream notes also specify Dolt 2.6.0 or newer for server mode and Gas City 1.5.2 before upgrading Beads on a Gas City deployment. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+1. **Back up before replacing the CLI.** Use the existing CLI and store the
+   backup outside `.beads/`. For shared or external Dolt servers, back up the
+   database on the server. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+2. **Prepare all clients before the first open.** Keep `BD_ALLOW_MIGRATE` and
+   `BD_ALLOW_REMOTE_MIGRATE` unset. They grant standing consent for their
+   respective routes, so an ordinary command can migrate a store if one is set.
+   Coordinate the CLI upgrade across clients and keep older CLIs away from the
+   migrated database during routine use. The upstream notes require Dolt 2.6.0
+   or newer for server mode and Gas City 1.5.2 before upgrading Beads on a Gas
+   City deployment. [Server and shared-store instructions](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+3. **Reserve one-way migration for the operator.** A store that requires the
+   upgrade refuses issue reads and writes until the operator consents.
+   Running `bd migrate schema` grants consent and proceeds without another
+   prompt. For a database shared by Dolt sync, designate one clone to migrate
+   it and follow Beads’ handoff order for the others. On a shared server, migrate
+   once per database. An agent should preserve the refusal for the operator’s
+   decision. [Migration and handoff order](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
 
-During a 1.4.0 schema refusal, prime can still return workflow text with a notice that persistent memories were skipped. Context can show **Loaded** while issue operations fail. Read the notice and the operation's result before relying on store access or retrying a write. See the [disposable evidence](compatibility-evidence.md#beads-140-cli-qualification).
+Beads 1.4.1 and 1.4.2 use the same schema as 1.4.0. For managed Dolt servers, follow the
+upstream restart instructions after upgrading, and check client compatibility
+before enabling root passwords in existing proxied workspaces. Use a live claim
+when you need custody. Assignment by name alone leaves other actors able to
+close the issue. [Beads 1.4.1 changelog](https://github.com/gastownhall/beads/blob/v1.4.1/CHANGELOG.md#141---2026-12-21)
+
+During a schema refusal, prime can still return workflow text and a notice that
+persistent memories were skipped. **Loaded** records that context was attached.
+Read the notice and the actual operation result before relying on store access
+or retrying a write. [Beads 1.4.0 evidence](compatibility-evidence.md#beads-140-cli-qualification)
+· [Beads 1.4.1 evidence](compatibility-evidence.md#beads-141-cli-qualification)
+· [Beads 1.4.2 evidence](compatibility-evidence.md#beads-142-cli-qualification)
 
 The old `autoMigrate` feature is obsolete: existing true/false values are ignored without warnings and can be removed from configuration. Diagnostics does not check SQL health, historical maintenance, or fetch remote history; see the [diagnostics reference](diagnostics.md) for probe boundaries and row details. The submitted prompt still follows the ordinary context lifecycle: native full prime may open or migrate a store.
 
@@ -122,7 +153,7 @@ The plugin registers 29 `oc-beads:<stem>` workflows plus `oc-beads:diagnostics` 
 
 **Prime.** Invoke `/oc-beads:prime` without details to request a guarded refresh on the session's next eligible context load. Whitespace-only details count as bare. The registered callback retires the snapshot and submits one native prompt. Any nonblank details, including `help`, `refresh` and `refresh now`, are conversational. A chat lookalike or replayed invocation leaves the ordinary refresh rules in effect. With queued or steered delivery, another eligible request can use the refresh first.
 
-**Command invocation:** an invocation itself requests the advertised bounded operation, including bare `/oc-beads:sync`. With sufficient inputs the agent uses permissioned tools and reports the actual outcome; `/oc-beads:sync explain` explains without syncing, and missing required inputs prompt focused clarification. Ordinary sync uses existing configuration and `--no-adopt`; a missing remote blocks without setup/adoption. Host permissions, project restrictions, actor identity, explicit modes and parent acceptance still apply. Guide/report commands produce their advertised artifact. This action-contract correction starts with beta.3; earlier beta artifacts do not contain this correction.
+**Command invocation:** an invocation itself requests the advertised bounded operation, including bare `/oc-beads:sync`. With sufficient inputs the agent uses permissioned tools and reports the actual outcome; `/oc-beads:sync explain` explains without syncing, and missing required inputs prompt focused clarification. Ordinary sync uses existing configuration and `--no-adopt`; a missing remote blocks without setup/adoption. Host permissions, project restrictions, actor identity, explicit modes and parent acceptance still apply. Guide/report commands produce their advertised artifact.
 
 Invocations stay compact in history: single-line text follows the command, multiline text goes below it, and the full static instructions live in durable message metadata expanded by the primary and compaction hooks. Diagnostics renders and captures its observed report once the same way, including the loaded plugin name/version alongside the observed host version. The visible answer is relayed by the model and is not guaranteed to reproduce the captured report verbatim. Summaries retain semantic context, not verbatim snapshots, and this is not a token-savings claim. See the [workflow evaluation](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/workflow-native-context-evaluation.md) for history.
 
@@ -130,15 +161,15 @@ Diagnostics shows compact Plugin / Beads tables with short rows including AGENTS
 
 Use `/oc-beads:diagnostics details` for bounded evidence, including raw marker/request counts and times, command clipping and per-hook entries. Use `/oc-beads:diagnostics help` for a self-contained static reference that skips diagnostic collection. Selectors are exact after trimming and case folding; other prose remains literal input and selects normal output. Every view is captured once and reused on primary/compaction replay. New captures supply finished code-populated Markdown inside explicit report boundaries, with real newline separation before the unchanged invocation; the relay instruction requests only that report. Older snapshots retain their original instructions. This framing preserves deterministic input values without guaranteeing the model's visible output. Normal captures omit full evidence and routine provisos; real unresolved writes still appear. The subsequent ordinary prompt can still load full native prime and memories. See the [diagnostics reference](diagnostics.md) for every row, state, source, remedy and check.
 
-Git hooks and Sync target are independent local observations. Ordinary diagnostics omits the Remote history row and caveat. `details` explains once that target evidence is not a fresh history comparison: history is `Not applicable` for an established local-only store and `Not checked` otherwise. Exact `remote` and `details remote` still request a comparison and explain the lack of a qualified history probe, including on Beads 1.4.0. The target listing opens supported native stores in strict-readonly mode; server mode may connect to the configured database.
+Git hooks and Sync target are independent local observations. Ordinary diagnostics omits the Remote history row and caveat. `details` explains once that target evidence is not a fresh history comparison: history is `Not applicable` for an established local-only store and `Not checked` otherwise. Exact `remote` and `details remote` still request a comparison and explain the lack of a qualified history probe. The target listing opens supported native stores in strict-readonly mode; server mode may connect to the configured database.
 
-Starting with beta.2, the package-owned `oc-beads:status` is removed without an alias. Use `oc-beads:diagnostics` for integration health and `oc-beads:stats` for the issue-database overview via `bd status` (alias `bd stats`). User-defined old status overrides are untouched and are not migrated.
+Use `oc-beads:diagnostics` for integration health and `oc-beads:stats` for the issue-database overview via `bd status` (alias `bd stats`).
 
 `oc-beads:compact` guides semantic issue compaction with `bd admin compact`; `bd compact` squashes Dolt history and is a different operation. Neither is conversation compaction. A bare invocation explains; a sufficiently specified apply request supplies its bounded authority. See the packaged [compact guidance](../assets/oc-beads/resources/TROUBLESHOOTING.md). `oc-beads:restore` displays pre-compaction issue content by default; `--apply` requires explicit authority to write it back and does not mean database backup recovery. Sync guides Dolt-remote synchronization, distinct from `bd federation sync`.
 
 ## Typed operations and permissions
 
-The normal public entrypoint enables sixteen operations without a wrapper, activation setting or manual skill copy. Registration requires the host tool, permission and session interfaces. Diagnostics reports unavailable interfaces. Use the actual request capabilities to choose between composed `execute`, directly exposed `beads_*` tools, or eligible CLI fallback. In `execute`, look up the current signature for a known operation. For a full inventory, collect the `items` from each page and follow `next.offset` with the same namespace and query. A Beads result's `complete` field describes that operation's results.
+The plugin entry point enables sixteen operations without a wrapper, activation setting or manual skill copy. Registration requires the host tool, permission and session interfaces. Diagnostics reports unavailable interfaces. Use the actual request capabilities to choose between composed `execute`, directly exposed `beads_*` tools, or eligible CLI fallback. In `execute`, look up the current signature for a known operation. For a full inventory, collect the `items` from each page and follow `next.offset` with the same namespace and query. A Beads result's `complete` field describes that operation's results.
 
 `comment` and `release` are available starting in plugin 2.6.0.
 
@@ -222,6 +253,7 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | OpenCode (2.5.3) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, or `2.4.5` | [Bounded native qualification on exact 2.4.5](compatibility-evidence.md#opencode-245-native-qualification) on the pre-release artifact |
 | OpenCode (2.5.4) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, or `2.4.6` | [Bounded native qualification on exact 2.4.6](compatibility-evidence.md#opencode-246-native-qualification) on the pre-release artifact |
 | OpenCode (2.5.6) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Bounded qualification for exact 2.5.1](compatibility-evidence.md#opencode-251-native-qualification) on the pre-release artifact |
+| OpenCode (2.8.2) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, `2.6.6`, or `2.6.7` | [Maintenance checks](compatibility-evidence.md#plugin-282); [native qualification](compatibility-evidence.md#opencode-267-native-qualification) on OpenCode 2.6.7 |
 | OpenCode (2.8.1) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | [Discovery checks](compatibility-evidence.md#plugin-281) on OpenCode 2.6.5; inherited [native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
 | OpenCode (2.8.0) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | [Code Mode checks](compatibility-evidence.md#plugin-280) on OpenCode 2.6.5; inherited [native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
 | OpenCode (2.7.0) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | Inherited [native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
@@ -233,14 +265,22 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | OpenCode (2.6.0) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Code Mode smoke test](compatibility-evidence.md) on OpenCode 2.5.1 with Beads 1.3.4; earlier host evidence carried forward |
 | OpenCode (2.5.8) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Inherited native evidence](compatibility-evidence.md) from earlier artifacts, including exact OpenCode 2.5.1 |
 | OpenCode (stable 1.0.2 historical) | 2.0.26 | 2.0.26 |
-| `bd` CLI | 1.3.1 through 1.x | [1.4.0 CLI contract](compatibility-evidence.md#beads-140-cli-qualification) |
+| `bd` CLI | 1.3.1 through 1.x | [1.4.2 CLI contract](compatibility-evidence.md#beads-142-cli-qualification) |
 | Bun (OpenCode host runtime) | >=1.3.14 | 1.4.2 |
 
-For 2.8.1, development, CI, and release packaging use Bun 1.4.4. The host runtime minimum remains Bun 1.3.14.
+For 2.8.2, development, CI, and release packaging use Bun 1.4.4. The host runtime minimum remains Bun 1.3.14.
 
 Version 2.3.0 adds integrated diagnostics while retaining the same SDK, host range and native baseline. Its [diagnostics acceptance](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/diagnostics-acceptance-2026-11-15.md) combines deterministic/package checks with owner-reported normal-output canaries on exact OpenCode 2.3.0; it is not a new full model/host qualification campaign.
 
-Version 2.2.1 retains the same SDK, host range and qualified host baseline as 2.2.0. Its schema-hold removal is covered by deterministic, package and real Beads CLI contract checks; no new installed-host qualification is claimed. Version 2.2.0 type-checks against `@opencode/plugin` 2.3.0 and admits `>=2.3.0 <2.4`. Its [bounded native qualification](https://github.com/snarkipus/opencode-beads/blob/592177b194ac8d9d3a1d3c2a0cd2b5cd44d9c67c/docs/opencode-23-qualification-xwq.md) covers real launch, report freshness, stop and Code Mode reads on exact 2.3.0; repeated idle reports with outstanding work and cancellation during real bd execution were deferred and remain unexecuted. Admission does not qualify later patches. Earlier [2.2.6 qualification](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/opencode-22-qualification-5rj2.md) and [Terra qualification](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/opencode-terra-qualification-ug9.md) apply to their recorded candidates, not this 2.3 candidate. See the [OpenCode integration reference](opencode-sdk-contract.md). The supported Beads minimum is 1.3.1; the current CLI baseline was reviewed against Beads v1.3.4; see the [release review](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/beads-1.3.4-review-2026-11-09.md). The historical integration comparison remains Beads v1.3.1 (commit `c1c4b642ac1c08d8c828007a1c2f96e47e43ef7c`), separately from CLI validation and the reviewed marketplace-main inventory.
+Historical host evidence applies to the exact versions and operations it
+records. The 2.2.1 schema-hold removal used deterministic, package and CLI
+contract checks. See the earlier
+[OpenCode 2.3.0 qualification](https://github.com/snarkipus/opencode-beads/blob/592177b194ac8d9d3a1d3c2a0cd2b5cd44d9c67c/docs/opencode-23-qualification-xwq.md),
+[OpenCode 2.2.6 qualification](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/opencode-22-qualification-5rj2.md)
+and [Terra qualification](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/opencode-terra-qualification-ug9.md).
+The [Beads 1.3.4 review](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/beads-1.3.4-review-2026-11-09.md)
+records an earlier CLI baseline. The [artifact policy](beads-artifact-policy.md)
+tracks the separate historical Beads integration comparison.
 
 ## Tracking upstream Beads
 
@@ -252,9 +292,20 @@ The daily/manual `beads-contract` workflow also has an independent source-compar
 
 ## Troubleshooting
 
-- **No Beads context:** Run `bd prime`. Install `bd` if missing or run `bd init` if the project has no Beads workspace.
-- **`bd prime` failed or timed out:** Run `bd prime` in the project to see the error; the plugin retries every 30 seconds.
-- **A Beads notice instead of context:** Follow the reported CLI minimum or workspace-probe failure. A probe failure is not evidence of a missing store or pending migration; report the actual error without bypassing the check.
+- **No Beads context.** Run `bd version` first. If the shell cannot locate
+  `bd`, check its PATH and install the CLI if it is absent. If the CLI reports
+  a version below 1.3.1, follow the [upgrade guidance](#native-beads-store-behavior)
+  before replacing it. An unconfirmed version calls for checking the CLI error
+  or output before assuming what caused it. [Diagnostics reference](diagnostics.md#beads-checks)
+- **CLI version confirmed, context still missing.** Use `/oc-beads:diagnostics details`
+  to inspect the workspace observation. Run `bd init` only when onboarding a
+  project confirmed to have no Beads workspace. For a prime error or timeout,
+  inspect the notice and run `bd prime` in the project when you are ready for
+  a native store open. The plugin retries failed context loads after 30 seconds.
+- **Context shows Loaded, but issue operations fail.** Read the prime notice
+  and the operation’s error. Prime may attach workflow text while a schema
+  refusal blocks issue access and skips memories. Preserve the refusal for the
+  operator’s consent decision. [Native store behavior](#native-beads-store-behavior)
 - **Canonical skill missing:** For a new workspace, run `bd init`. For an existing workspace, follow current upstream Beads guidance; this plugin does not install or repair skills.
 - **Task agent asks before committing or pushing:** Intentional; see [Task agent](#task-agent). Approve the command, or set the agent's `permissions` in OpenCode configuration.
 - **Nothing registered:** Check the `[opencode-beads]` warning for the range supported by the loaded package.

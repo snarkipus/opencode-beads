@@ -447,11 +447,11 @@ describe("directed dependency addition", () => {
     depends_on_id: link.dependsOn,
     type: link.type,
   };
-  function pair(second = link.dependsOn) {
+  function pair() {
     const f = fixture();
     f.reply
       .mockResolvedValueOnce(JSON.stringify([row]))
-      .mockResolvedValueOnce(JSON.stringify([{ ...row, id: second }]));
+      .mockResolvedValueOnce(JSON.stringify([{ ...row, id: link.dependsOn }]));
     return f;
   }
   test("approves both exact reads and the attributed directed write together", async () => {
@@ -473,11 +473,30 @@ describe("directed dependency addition", () => {
     expect(f.permission.mock.calls.map(([p]) => p.resources)).toEqual([commands]);
     expect(f.spawns().map(([, args]) => ["bd", ...args].join(" "))).toEqual(commands);
   });
-  test("withholds mutation when the second ID expands", async () => {
-    const f = pair("task-234");
-    expect((await f.execute("addDependency", link)).output.status).toBe("failed");
-    expect(f.spawns().map(([, args]) => args[0])).toEqual(["show", "show"]);
+  const expanded = JSON.stringify([{ ...row, id: "task-234", notes: "private issue sentinel" }]);
+  test.each([
+    ["id", "mismatch", expanded, /different issue ID/i],
+    ["dependsOn", "mismatch", expanded, /different issue ID/i],
+    ["dependsOn", "timeout", new PrimeTimeoutError(1, "private command sentinel"), /timed out/i],
+    [
+      "dependsOn",
+      "CLI failure",
+      new PrimeProcessError(1, "private stderr sentinel", "bd show", "private stdout sentinel"),
+      /CLI could not read/i,
+    ],
+  ] as const)("withholds mutation after %s preflight %s", async (field, _cause, evidence, expectedDetail) => {
+    const f = fixture();
+    if (field === "dependsOn") f.reply.mockResolvedValueOnce(JSON.stringify([row]));
+    if (typeof evidence === "string") f.reply.mockResolvedValueOnce(evidence);
+    else f.reply.mockRejectedValueOnce(evidence);
+    const { output, content } = await f.execute("addDependency", link);
+    expect(output.status).toBe("failed");
+    expect(output.detail).toMatch(expectedDetail);
+    expect(content).not.toMatch(/task-234|private .* sentinel/);
+    const checked = field === "id" ? [link.id] : [link.id, link.dependsOn];
+    expect(f.spawns().map(([, args]) => args)).toEqual(checked.map((id) => ["show", id, "--json", "--sandbox"]));
     expect(f.acknowledged).not.toHaveBeenCalled();
+    expect(output.detail?.startsWith(`${field}: `)).toBe(true);
   });
   test("rejects self-links and hierarchy edits before permission", async () => {
     const f = fixture();
@@ -621,7 +640,22 @@ describe("continuity request translation", () => {
     });
   }
 
+  const blankText = " \n\t";
+  const validCreate = { title: "a task", type: "task", priority: 2 };
+
   test.each([
+    ["find", { view: "search", text: blankText }, "Invalid text"],
+    ["find", { view: "search", text: "query", assignee: blankText }, "Invalid assignee"],
+    ["find", { view: "ready", assignee: blankText }, "Invalid assignee"],
+    ["find", { view: "list", assignee: blankText }, "Invalid assignee"],
+    ["create", { ...validCreate, title: blankText }, "Invalid title"],
+    ["create", { ...validCreate, description: blankText }, "Invalid description"],
+    ["create", { ...validCreate, acceptance: blankText }, "Invalid acceptance"],
+    ["create", { ...validCreate, design: blankText }, "Invalid design"],
+    ["memories", { search: blankText }, "Invalid search"],
+    ["note", { ...note, text: blankText }, "Invalid text"],
+    ["remember", { key: "lesson", text: blankText }, "Invalid text"],
+    ["close", { id: row.id, reason: blankText }, "Invalid reason"],
     ["find", { view: "search", text: "q", parent: "epic" }, "parent unsupported"],
     ["find", { view: "ready", status: "open" }, "Invalid status"],
     ["find", { view: "ready", priority: -1 }, "priority"],
@@ -646,7 +680,7 @@ describe("continuity request translation", () => {
     ["remember", { key: "lesson", text: "hello", force: true }, "force"],
     ["comment", { ...comment, author: "human" }, "author"],
     ["comment", { ...comment, actor: "human" }, "actor"],
-    ["comment", { ...comment, text: " \n\t" }, "Invalid text"],
+    ["comment", { ...comment, text: blankText }, "Invalid text"],
     ["comment", { ...comment, id: "--all" }, "Invalid id"],
     ["release", { ...release, actor: "human" }, "actor"],
     ["release", { ...release, assignee: "another-worker" }, "assignee"],
@@ -665,10 +699,10 @@ describe("continuity request translation", () => {
     "%s rejects raw input before permission (%j)",
     async (name, input, message) => {
       const f = fixture();
-      expectSchema(f.registered(name).input, input, false);
       await expect(f.executeRaw(name, input)).rejects.toThrow(message);
       expect(f.permission).not.toHaveBeenCalled();
       expect(f.bd).not.toHaveBeenCalled();
+      expectSchema(f.registered(name).input, input, false);
     },
   );
 

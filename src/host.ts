@@ -16,7 +16,12 @@ import { countManagedBlocks, minimizeSystemParts } from "./instructions";
 import { runBd, runBdPrime } from "./prime";
 import type { DiagnosticsSnapshot } from "./diagnostics";
 import { createDiagnosticsCapture } from "./host-diagnostics";
-import { createContinuityTools, type ContinuityDependencies, type ContinuityResult } from "./continuity";
+import {
+  createContinuityTools,
+  OPERATION_WRITES,
+  type ContinuityDependencies,
+  type ContinuityResult,
+} from "./continuity";
 
 /**
  * Native interfaces scoped to one plugin location. Optional interfaces let setup
@@ -597,18 +602,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
    */
   function recordContinuityOutcome(sessionID: string, result: ContinuityResult): void {
     if (abort.signal.aborted) return;
-    const write = [
-      "claim",
-      "release",
-      "note",
-      "comment",
-      "update",
-      "close",
-      "reopen",
-      "addDependency",
-      "create",
-      "remember",
-    ].includes(result.operation);
+    const write = OPERATION_WRITES[result.operation];
     // Supported default full-prime output includes memories. The CLI contract tracks whether issue writes change it.
     if (result.operation === "remember") controller.invalidateAll();
     const dependency =

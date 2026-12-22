@@ -32,6 +32,19 @@ TEXT = json.dumps(RESULT, separators=(",", ":"))
 FRAMED = f"{TEXT}\n\nLogs:\n{TEXT}"
 
 
+class StopPermission(unittest.TestCase):
+    def test_exact_note_target(self):
+        show = "bd show canary-id --json --sandbox"
+        update = "bd update canary-id --append-notes MARK --json --actor opencode:build:b8ced23d32ba --sandbox"
+        verify = probe["verify_note_resources"]
+        verify([show, update], "session", "canary-id", "MARK")
+        for resources in ([update], [update, show], [show.replace("canary-id", "other"), update],
+                          [show, update.replace("canary-id", "other")], [show, update.replace("MARK", "MARK-extra")],
+                          [show, update.replace("build", "plan")], [show, update, show]):
+            with self.subTest(resources=resources), self.assertRaisesRegex(RuntimeError, "Unexpected permission"):
+                verify(resources, "session", "canary-id", "MARK")
+
+
 class ExecuteReadResult(unittest.TestCase):
     def test_captured_return_and_log(self):
         self.assertEqual(read_result(FRAMED), RESULT)
