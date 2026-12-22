@@ -92,6 +92,31 @@ export type Operation =
   | "addDependency"
   | "create"
   | "remember";
+
+const CALL_APPROVAL = "Approval applies to this call; may prompt again.";
+const DESCRIPTIONS: Record<Operation, string> = {
+  find: `Find ready work, list issues, search titles or IDs, or check blocked work. Filter by priority and type only in ready and list views. Check completeness before inferring absence. ${CALL_APPROVAL}`,
+  get: `Show current issue fields, including who is assigned, for up to 25 unique full IDs. Check per-ID failures and completeness. Use thread for discussion. ${CALL_APPROVAL}`,
+  thread:
+    "Read one Beads issue's discussion by full ID to recover submission evidence such as the submitted revision. Returns comments with author, time and any comment ID. Requires separate permission. Completeness is unknown.",
+  edges: `Inspect direct dependencies and parent-child links by full ID and direction. Check blockers or which issues this one is blocking. Optionally filter by one link type. Completeness may be unknown. ${CALL_APPROVAL}`,
+  memories: `Browse memory keys and values with an optional text filter. An empty map is valid. ${CALL_APPROVAL}`,
+  recall: `Retrieve one memory value by exact key. An empty value can still be found. ${CALL_APPROVAL}`,
+  claim: `Claim work by full issue ID, assigning the executor and setting status to in_progress. Record ownership is separate. ${CALL_APPROVAL}`,
+  release: `Unclaim by full issue ID to give up your own assignment. Beads checks assignee and eligibility. ${CALL_APPROVAL}`,
+  note: `Append a checkpoint to an issue's notes field by full ID. ${CALL_APPROVAL}`,
+  comment: `Post a comment by full issue ID with nonblank text. The executor is the author. ${CALL_APPROVAL}`,
+  update: `Change status or priority, or add or remove labels, by full issue ID. Use close or reopen for reasoned transitions. ${CALL_APPROVAL}`,
+  close:
+    "Close one issue by full ID with a required literal reason. Authorizes a status check and native close; already closed issues are refused.",
+  reopen:
+    "Reopen one closed issue by full ID with a required literal reason. Authorizes a status check and the native reopen. Assignment stays with the prior assignee.",
+  addDependency:
+    "Add one directed link by full IDs. For blocks, id depends on dependsOn. One approval covers both reads and the write. Acknowledgement does not imply a new link.",
+  create: `Create a new issue with title, type and priority. Supports parent and discoveredFrom links. Check uncertain outcomes before retrying. ${CALL_APPROVAL}`,
+  remember: `Save, store or overwrite a memory value by key. A landed write can have a failed or indeterminate commit. ${CALL_APPROVAL}`,
+};
+
 type Data = Record<string, unknown>;
 const TOKEN_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/;
 const REOPEN_UNCERTAIN_DETAIL =
@@ -887,16 +912,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
     return {
       name: operation,
       options: { namespace: "beads", permission: "shell", codemode: true },
-      description:
-        operation === "addDependency"
-          ? "Add one directed link by full IDs. For blocks, id depends on dependsOn. One approval covers both reads and the write. Acknowledgement does not imply a new link."
-          : operation === "thread"
-            ? "Read one Beads issue's discussion by full ID to recover submission evidence such as the submitted revision. Returns comments with author, time and any comment ID. Requires separate permission. Completeness is unknown."
-            : operation === "reopen"
-              ? "Reopen one closed issue by full ID with a required literal reason. Authorizes a status check and the native reopen. Assignment stays with the prior assignee."
-              : operation === "close"
-                ? "Close one issue by full ID with a required literal reason. Authorizes a status check and native close; already closed issues are refused."
-                : `Beads ${operation}: fixed permissioned operation. No new saved grant; ask may prompt again.`,
+      description: DESCRIPTIONS[operation],
       input: definition.input,
       output: definition.output,
       /**

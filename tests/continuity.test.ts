@@ -513,6 +513,10 @@ describe("continuity catalog and executor attribution", () => {
       expect(tool.options).toEqual({ namespace: "beads", permission: "shell", codemode: true });
       expect(tool.output).toHaveProperty("anyOf");
     }
+    const find = f.registered("find").description;
+    expect(find).toMatch(/\bready work\b/i);
+    expect(find).toMatch(/\bpriority\b/i);
+    expect(f.registered("get").description).toMatch(/\bissue fields\b/i);
     expect(f.registered("thread").description).toMatch(/discussion.*submission/i);
     expect(f.registered("reopen").description).toMatch(/closed issue.*reason/i);
   });
