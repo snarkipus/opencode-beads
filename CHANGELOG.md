@@ -18,6 +18,14 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.8.1]
+
+### Fixed
+
+- Make ready work, issue lookups, dependencies and other typed operations easier to find in Code Mode by describing their purpose and limits. Tool signatures and permissions are unchanged.
+- Distinguish an issue ID mismatch from a failed or unreadable lookup before a guarded operation. Failed checks still stop the operation.
+- Report timeouts and requests for a human migration decision during issue preflight and `beads.thread` reads without exposing CLI output or discussion text.
+
 ## [2.8.0]
 
 ### Added
@@ -586,7 +594,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.0...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.1...HEAD
+[2.8.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.1
 [2.8.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.0
 [2.7.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.7.0
 [2.6.5]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.6.5

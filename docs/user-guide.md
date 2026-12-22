@@ -25,7 +25,7 @@ compatibility records where needed.
 
 Install the [`bd` CLI](https://github.com/gastownhall/beads/blob/main/docs/getting-started/installation.md) once on the host, then run `git init` (only when the directory is not already a Git worktree) and `bd init` in each project. `bd init` owns project initialization and creates the canonical shared Beads skill at `.agents/skills/beads`, which OpenCode discovers. It also writes a minimal Beads section to `AGENTS.md` that points to `bd prime`, the same pointer Beads gives Claude Code in `CLAUDE.md`. The plugin additionally owns its packaged `oc-beads` skill; it does not write startup files or change `.agents/skills/beads/SKILL.md`. The plugin does not install or upgrade `bd`.
 
-An exact version pin such as `"plugins": ["@snarkipus/opencode-beads@2.8.0"]` is recommended. To follow stable releases, use `"plugins": ["@snarkipus/opencode-beads@latest"]` and check the resolved version before upgrading. `"plugins": ["@snarkipus/opencode-beads@next"]` is a separate historical beta channel, not a promise of a newer or compatible release. Update the pin explicitly when upgrading; an unpinned entry is less reproducible. OpenCode 1.x plugins are not supported; use 0.10.x or earlier there.
+An exact version pin such as `"plugins": ["@snarkipus/opencode-beads@2.8.1"]` is recommended. To follow stable releases, use `"plugins": ["@snarkipus/opencode-beads@latest"]` and check the resolved version before upgrading. `"plugins": ["@snarkipus/opencode-beads@next"]` is a separate historical beta channel, not a promise of a newer or compatible release. Update the pin explicitly when upgrading; an unpinned entry is less reproducible. OpenCode 1.x plugins are not supported; use 0.10.x or earlier there.
 
 After installing, `opencode debug agents` lists `beads-task-agent`, and `/oc-beads:diagnostics` reports the loaded package and host versions, native registration and observed capabilities. Discover `beads` through `execute` on a host and agent with the required permissions.
 
@@ -37,7 +37,7 @@ Plugin options use the object form:
 {
   "plugins": [
     {
-      "package": "@snarkipus/opencode-beads@2.8.0",
+      "package": "@snarkipus/opencode-beads@2.8.1",
       "options": { "luna": true }
     }
   ]
@@ -57,10 +57,11 @@ Plugin options use the object form:
 
 Check the [supported versions](../README.md#supported-versions) first. If your host is outside the supported range, upgrade OpenCode before changing the plugin pin. Replace the existing plugin entry instead of stacking a second version, then check `opencode debug agents` and `/oc-beads:diagnostics`. OpenCode upgrades and plugin installation remain operator-owned actions; existing exact pins are never upgraded automatically. Existing exact 1.x and beta pins remain available.
 
-### Upgrading to 2.8.0
+### Upgrading to 2.8.1
 
+- **Plugin 2.8.1** improves typed tool discovery and explains why issue checks and discussion reads failed. From 2.8.0, update the pin; no configuration changes are required.
 - **Plugin 2.8.0** adds discussion reads, reasoned reopening, dependency creation and filtered discovery. Use full issue IDs: guarded operations reject abbreviations. It retains the [same supported hosts](#compatibility) as 2.7.0 and requires `bd` `1.3.1` through `1.x`.
-- **From 2.2.x through 2.7.0**, confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.8.0`, and verify with `/oc-beads:diagnostics`.
+- **From 2.2.x through 2.7.0**, confirm OpenCode is on an admitted version, update the plugin pin to `@snarkipus/opencode-beads@2.8.1`, and verify with `/oc-beads:diagnostics`.
 - **Before upgrading from OpenCode 2.6.4 or earlier to 2.6.5 or later**, let active work finish and keep a consistent backup of the OpenCode database. Reverting the binary alone can leave pending sessions asleep because 2.6.4 does not recognize the [new restart markers](compatibility-evidence.md#opencode-265-native-qualification). This is not a Beads migration.
 - **If also upgrading to Beads 1.4.0**, follow the [native store procedure](#native-beads-store-behavior) before replacing the CLI or starting a session with it.
 - **Legacy `autoMigrate`:** existing `true`/`false` values are accepted and ignored without warnings and can be removed from configuration.
@@ -221,6 +222,7 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | OpenCode (2.5.3) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, or `2.4.5` | [Bounded native qualification on exact 2.4.5](compatibility-evidence.md#opencode-245-native-qualification) on the pre-release artifact |
 | OpenCode (2.5.4) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, or `2.4.6` | [Bounded native qualification on exact 2.4.6](compatibility-evidence.md#opencode-246-native-qualification) on the pre-release artifact |
 | OpenCode (2.5.6) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, or `2.5.1` | [Bounded qualification for exact 2.5.1](compatibility-evidence.md#opencode-251-native-qualification) on the pre-release artifact |
+| OpenCode (2.8.1) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | [Discovery checks](compatibility-evidence.md#plugin-281) on OpenCode 2.6.5; inherited [native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
 | OpenCode (2.8.0) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | [Code Mode checks](compatibility-evidence.md#plugin-280) on OpenCode 2.6.5; inherited [native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
 | OpenCode (2.7.0) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | Inherited [native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
 | OpenCode (2.6.5) | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, or `2.6.6` | [Native qualification](compatibility-evidence.md#opencode-266-native-qualification) on OpenCode 2.6.6 |
@@ -234,7 +236,7 @@ Remove the `plugins` entry to unload the plugin. Cleanup aborts owned context/pr
 | `bd` CLI | 1.3.1 through 1.x | [1.4.0 CLI contract](compatibility-evidence.md#beads-140-cli-qualification) |
 | Bun (OpenCode host runtime) | >=1.3.14 | 1.4.2 |
 
-For 2.8.0, development, CI, and release packaging use Bun 1.4.4. The host runtime minimum remains Bun 1.3.14.
+For 2.8.1, development, CI, and release packaging use Bun 1.4.4. The host runtime minimum remains Bun 1.3.14.
 
 Version 2.3.0 adds integrated diagnostics while retaining the same SDK, host range and native baseline. Its [diagnostics acceptance](https://github.com/snarkipus/opencode-beads/blob/723f0ccb35daefb7a9e541689a00c0b33375515e/docs/diagnostics-acceptance-2026-11-15.md) combines deterministic/package checks with owner-reported normal-output canaries on exact OpenCode 2.3.0; it is not a new full model/host qualification campaign.
 
