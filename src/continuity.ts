@@ -93,6 +93,26 @@ export type Operation =
   | "create"
   | "remember";
 
+/** Classifies operations for native execution and host recovery. */
+export const OPERATION_WRITES: Readonly<Record<Operation, boolean>> = {
+  find: false,
+  get: false,
+  thread: false,
+  edges: false,
+  memories: false,
+  recall: false,
+  claim: true,
+  release: true,
+  note: true,
+  comment: true,
+  update: true,
+  close: true,
+  reopen: true,
+  addDependency: true,
+  create: true,
+  remember: true,
+};
+
 const CALL_APPROVAL = "Approval applies to this call; may prompt again.";
 const DESCRIPTIONS: Record<Operation, string> = {
   find: `Find ready work, list issues, search titles or IDs, or check blocked work. Filter by priority and type only in ready and list views. Check completeness before inferring absence. ${CALL_APPROVAL}`,
@@ -791,18 +811,7 @@ function decodeIssueReply(
   return { status: "acknowledged", reference: row.id, issue: row };
 }
 const OPERATIONS: OperationDefinition[] = (Object.keys(inputs) as Operation[]).map((name) => {
-  const write = [
-    "claim",
-    "release",
-    "note",
-    "comment",
-    "update",
-    "close",
-    "reopen",
-    "addDependency",
-    "create",
-    "remember",
-  ].includes(name);
+  const write = OPERATION_WRITES[name];
   return {
     name,
     write,
@@ -1132,8 +1141,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           if (executorActor(context) !== actor) throw new Error("Executor changed before spawn");
           signal.throwIfAborted();
           if ((write || operation === "edges") && args[0] === "show") {
-            const detail = await issuePreflightFailure(args);
-            if (detail === undefined) continue;
+            const failure = await issuePreflightFailure(args);
+            if (failure === undefined) continue;
+            const detail =
+              operation === "addDependency" ? `${args[1] === data.id ? "id" : "dependsOn"}: ${failure}` : failure;
             const output: ContinuityResult = { ...base, status: "failed", detail };
             return { output, content: JSON.stringify(output) };
           }

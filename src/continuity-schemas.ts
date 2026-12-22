@@ -1,7 +1,9 @@
 import type { Operation } from "./continuity";
 
-export type JS = import("effect").JsonSchema.JsonSchema;
+/** Open JSON Schema object accepted by the SDK's tool definitions. */
+export type JS = Record<string, unknown>;
 const text: JS = { type: "string", minLength: 1, maxLength: 64_000 };
+const nonblank: JS = { ...text, pattern: "\\S" };
 const token: JS = { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$" };
 const strings: JS = { type: "array", items: token, minItems: 1, maxItems: 25, uniqueItems: true };
 const status: JS = { enum: ["open", "in_progress", "blocked", "deferred"] };
@@ -43,16 +45,16 @@ const parent = {
   ...token,
   description: "Literal parent filter. Use get to verify existence and edges to check membership before acting.",
 };
-const query = { parent, assignee: text, labels: strings, limit, priority, type: { enum: FIND_ISSUE_TYPES } };
+const query = { parent, assignee: nonblank, labels: strings, limit, priority, type: { enum: FIND_ISSUE_TYPES } };
 const setSchema = obj({ status, priority, addLabels: strings, removeLabels: strings }, []);
 const createSchema = obj(
   {
-    title: text,
+    title: nonblank,
     type: { enum: ["bug", "feature", "task", "epic", "chore"] },
     priority,
-    description: text,
-    acceptance: text,
-    design: text,
+    description: nonblank,
+    acceptance: nonblank,
+    design: nonblank,
     parent: token,
     discoveredFrom: token,
     labels: strings,
@@ -76,10 +78,10 @@ export const inputs: Record<Operation, JS> = {
       obj(
         {
           view: { const: "search" },
-          assignee: text,
+          assignee: nonblank,
           labels: strings,
           status: { enum: ["open", "in_progress", "blocked", "deferred", "closed"] },
-          text,
+          text: nonblank,
           limit,
         },
         ["view", "text"],
@@ -97,17 +99,17 @@ export const inputs: Record<Operation, JS> = {
     },
     ["id", "direction"],
   ),
-  memories: obj({ search: text }, []),
+  memories: obj({ search: nonblank }, []),
   recall: obj({ key: token }),
   claim: obj({ id: token }),
   release: obj({ id: { ...token, description: "Full issue ID" } }),
-  note: obj({ id: token, text }),
+  note: obj({ id: token, text: nonblank }),
   comment: obj({
     id: { ...token, description: "Full issue ID" },
-    text: { ...text, pattern: "\\S" },
+    text: nonblank,
   }),
   update: obj({ id: token, set: { ...setSchema, minProperties: 1 } }),
-  close: obj({ id: token, reason: text }),
+  close: obj({ id: token, reason: nonblank }),
   reopen: obj({
     id: { ...token, description: "Full issue ID" },
     reason: { ...text, pattern: "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$", description: "Literal reopening reason" },
@@ -118,7 +120,7 @@ export const inputs: Record<Operation, JS> = {
     type: { enum: ["blocks", "related", "discovered-from"] },
   }),
   create: createSchema,
-  remember: obj({ key: token, text }),
+  remember: obj({ key: token, text: nonblank }),
 };
 
 /**

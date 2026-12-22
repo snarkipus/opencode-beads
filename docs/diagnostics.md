@@ -97,15 +97,19 @@ eligible request occurred. Load time/version records the preceding load, and age
 alone cannot establish staleness. Potentially landed typed memory writes retire
 cached prime. Shell writes and other external edits can outlive the snapshot.
 Successful prime does not certify complete
-native memory delivery. With Beads 1.4.0, **Loaded** can accompany a native
+native memory delivery. With Beads 1.4.0 through 1.4.2, **Loaded** can accompany a native
 skipped-memories notice while the store refuses issue operations pending operator
 consent. Consult the notice and actual operation results before relying on access.
 
 ## Beads checks
 
+If diagnostics cannot confirm the CLI version, run `bd version` first. Use the command’s output or error to
+decide whether to check installation, PATH, or the running version.
+[User guide troubleshooting](user-guide.md#troubleshooting)
+
 | Row | Source and values | Meaning, response and verification |
 | --- | --- | --- |
-| bd CLI | Native `bd version`: version, below-minimum version (`needs ≥1.3.1`), `not found`, or not observed. | Unsupported/unavailable is unhealthy; failed version evidence can be neutral. Install/upgrade in an authorized workflow and start a new session. Check `bd version`. The validated CLI contract baseline is 1.4.0. |
+| bd CLI | Native `bd version`: supported version, below-minimum version (`needs ≥1.3.1`), `version not confirmed`, or not observed. | A below-minimum or unconfirmed version is unhealthy. For an unconfirmed version, run `bd version` first. Upgrade a confirmed below-minimum version in an authorized workflow, then verify with `bd version` and a new session. The [validated CLI contract baseline](compatibility-evidence.md#beads-142-cli-qualification) is 1.4.2. |
 | Workspace | Config-only `bd context --json`: `Located`, `Not initialized`, `Probe failed`, `Withheld` or not observed. | Located identifies native-resolved context, not integrity. Failed/withheld/uninitialized is unhealthy; absent evidence neutral. Inspect context/location evidence; initialization is human-directed, never automatic repair. |
 | Recorded bd version | Bounded `.local_version` under the resolved `beads_dir`. | `1.3.4 = CLI` and `1.3.1 ≠ CLI 1.3.4` are informational and do not affect health or counts. `none`, unreadable, truncated, unsupported, unavailable or running-version unavailable stays neutral. Compare the recorded value and `bd version`; review native upgrade guidance if they differ, not sync or migration steps. |
 | Git hooks | Qualified native `bd hooks list --json`. | Installed/total counts include shims. Optional missing/unreadable/unresolved hooks and empty, failed or withheld evidence are neutral. Outdated or unrecognized installed hooks are mismatch. Review layout and customization before installation, then verify with `bd hooks list`. |
@@ -120,8 +124,8 @@ operation last used the CLI. A missing witness does not diagnose a new store.
 Read the [native upgrade guide](https://github.com/gastownhall/beads/blob/7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde/docs/getting-started/upgrading.md)
 for native backup and release review responsibilities; diagnostics prescribes no
 migration chain and never reinstates admission holds from witnesses.
-Before upgrading to 1.4.0, back up with the old CLI. Schema consent and the choice
-of one migrator per synced database belong to the operator. Keep
+Before upgrading from 1.3.x to 1.4.0 through 1.4.2, back up with the old CLI. Schema
+consent and the choice of one migrator per synced database belong to the operator. Keep
 `BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` unset during routine use because
 they grant standing consent. See [native store behavior](user-guide.md#native-beads-store-behavior).
 
@@ -157,7 +161,7 @@ caveat. `details` explains once that the local target observation is not a
 fresh history comparison: history is `Not applicable` for established
 local-only operation and `Not checked` otherwise. Exact `remote` and
 `details remote` still request a fresh comparison and report why it is
-unavailable, including on Beads 1.4.0. No qualified native probe binds a
+unavailable. No qualified native probe binds a
 comparison to the remote branch fetched in that invocation. No history is
 fetched, cached counts are omitted, and source-Git freshness is not checked.
 

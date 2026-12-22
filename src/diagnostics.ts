@@ -5,7 +5,7 @@ import type {
   SyncTargetObservation,
   collectHooks,
 } from "./diagnostics-collection";
-import type { BeadsWorkspace, GuardResult } from "./guard";
+import { MINIMUM_BD_VERSION, type BeadsWorkspace, type GuardResult } from "./guard";
 import type { RequestCapabilities } from "./guidance";
 import { isSupportedOpenCodeVersion, SUPPORTED_OPENCODE_RANGE } from "./host-admission";
 
@@ -124,12 +124,30 @@ function assessGuard(guard: GuardObservation | undefined, observedAt: string): G
     cliRow: ["bd CLI", null, "not observed"],
     workspaceRow: ["Workspace", null, "not observed"],
   };
-  if (guard?.kind === "unsupported" || guard?.kind === "unavailable") {
-    assessment.cliRow = ["bd CLI", 2, guard.installed ? `${guard.installed} (needs ≥1.3.1)` : "not found"];
-    assessment.action = "Install or upgrade bd to ≥1.3.1, then start a new session. Check: `bd version`.";
-    assessment.summary = "bd CLI unavailable or below the supported minimum.";
+  if (guard?.kind === "unavailable") {
+    const action = "Run `bd version` first to confirm the CLI version.";
+    return {
+      ...assessment,
+      cliRow: ["bd CLI", 2, "version not confirmed"],
+      action,
+      summary: "Could not confirm the bd CLI version.",
+      finding: {
+        id: "cli-unavailable",
+        module: "beads",
+        class: "failed",
+        producer: "bd version",
+        scope: "confirmed session",
+        observedAt,
+        observation: "The CLI version could not be confirmed.",
+        meaning: "Installation status remains unknown.",
+        action,
+      },
+    };
   }
   if (guard?.kind === "unsupported") {
+    assessment.cliRow = ["bd CLI", 2, `${guard.installed ?? "below minimum"} (needs ≥${MINIMUM_BD_VERSION})`];
+    assessment.action = `Upgrade bd to ≥${MINIMUM_BD_VERSION}, then start a new session. Check: \`bd version\`.`;
+    assessment.summary = "bd CLI is below the supported minimum.";
     assessment.finding = {
       id: "cli-unsupported",
       module: "beads",
@@ -760,7 +778,10 @@ function interpretHealthReport(snapshot: DiagnosticsSnapshot, time: string) {
     pluginRows.push(["Read outcomes", 1, reminder.length > 180 ? `${reminder.slice(0, 177)}...` : reminder]);
   beadsRows.push(guardAssessment.cliRow, guardAssessment.workspaceRow);
   if (guardAssessment.summary) comments.push(guardAssessment.summary);
-  if (guardAssessment.action) actions.push(guardAssessment.action);
+  if (guardAssessment.action) {
+    if (guard?.kind === "unavailable") actions.unshift(guardAssessment.action);
+    else actions.push(guardAssessment.action);
+  }
   beadsRows.push(witness.row);
   if (witness.action) actions.push(witness.action);
   beadsRows.push(hooks.row);
@@ -870,7 +891,7 @@ export function renderHealthReport(snapshot: DiagnosticsSnapshot, capturedAt: nu
 export const DIAGNOSTICS_HELP = `## Beads diagnostics help
 
 Use /oc-beads:diagnostics for current observations, /oc-beads:diagnostics details for bounded evidence, or /oc-beads:diagnostics help for this reference.
-Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to request a history comparison, with bounded evidence in details remote. No history probe is qualified, including for Beads 1.4.0, so both views use the same local collection. Selectors are exact after trimming and case folding. Other free text selects normal output. Each view is captured once and replayed unchanged.
+Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to request a history comparison, with bounded evidence in details remote. No history probe is qualified, so both views use the same local collection. Selectors are exact after trimming and case folding. Other free text selects normal output. Each view is captured once and replayed unchanged.
 
 ✅ Healthy: an assessed check matches. ⚠️ Mismatch: an observed setup difference. ❌ Unhealthy: known incompatibility or integration failure. —: unobserved or unassessed. Neutral rows stay visible and do not affect severity or add heading counts. The worst assessed check sets each heading.
 
@@ -884,7 +905,7 @@ Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to requ
 | AGENTS Configured | Bounded root AGENTS.md (or confirmed session directory) recognized full/minimal/Codex bd markers: bd block, duplicate bd blocks (repeated full blocks, mismatch), no bd block, no AGENTS.md, unreadable or truncated (neutral). Markers do not establish complete guidance or runtime harness availability. Review customization before edits; check root and last-request scope/counts/times in details. |
 | Write outcomes | Existing unresolved write evidence only (mismatch). Inspect actual operation/readback before any retry; this row is absent without a recorded gap. |
 | Read outcomes | Failed or incomplete typed read awaiting a request reminder (mismatch). Inspect current state before relying on the outcome. |
-| bd CLI | Native version observation: supported version, below minimum 1.3.1 or not found. Install/upgrade only in an authorized workflow; check bd version and a new session. |
+| bd CLI | Native version observation: supported version, below minimum ${MINIMUM_BD_VERSION}, version not confirmed, or not observed. An unconfirmed or below-minimum version is unhealthy. For an unconfirmed version, run bd version first. In an authorized workflow, upgrade a confirmed below-minimum version and verify with bd version and a new session. |
 | Workspace | Config-only native context: Located, Not initialized, Probe failed, Withheld or not observed. Located identifies a directory, not database integrity. Review location/context evidence; onboarding is human-directed, never automatic repair. |
 | Recorded bd version | Neutral observation of bounded .local_version under resolved beads_dir: equals CLI, differs from CLI, none, unreadable, unsupported, truncated or unavailable. A difference points to native upgrade guidance. Neither equality nor difference establishes schema state or completed maintenance. |
 | Git hooks | Native bd hooks list reports installation counts including shims. Missing/unreadable/unresolved optional hooks and empty/failed/withheld observations are neutral. Outdated and unrecognized installations are mismatches. Review hook identity, layout and customization before bd hooks install, which writes hooks and may change core.hooksPath. Verify with bd hooks list. This row covers installation only. |
@@ -895,8 +916,8 @@ Remote history is omitted from the normal report. Details record it as Not appli
 Below the title and before the summary, DATE is the exact capture timestamp, VERSION the executing package name/version, and PATH the observed native repository root (cwd_repo_root), each in a separate paragraph. Missing root is explicitly not observed; no root is inferred from beads_dir or session cwd. The Beads directory remains in details. Details retains raw command inventory/clipping, hook entries, root marker counts, last-request counts/times, context provenance and finding explanations.
 
 Help skips diagnostic collection. All collected views use version, config-only context, qualified hook listing, bd --readonly dolt remote list --json --sandbox in supported workspaces, cached integration observations and bounded local files. Native listing may open the store, take locks and leave incidental files or timestamp changes. Strict readonly skips native auto-start and maintenance. Server mode may use its configured database connection. No selector contacts the sync remote or fetches history.
-The later ordinary prompt lifecycle can still load full native prime and open or migrate a store under native rules. With Beads 1.4.0, Loaded can coexist with a skipped-memories notice and a schema refusal on issue operations. SQL/schema health, maintenance history, complete memory delivery and unique build identity remain unmeasured. Model relay of the saved Markdown is not guaranteed verbatim.
+The later ordinary prompt lifecycle can still load full native prime and open or migrate a store under native rules. With Beads 1.4.0 through 1.4.2, Loaded can coexist with a skipped-memories notice and a schema refusal on issue operations. SQL/schema health, maintenance history, complete memory delivery and unique build identity remain unmeasured. Model relay of the saved Markdown is not guaranteed verbatim.
 
-Before upgrading to Beads 1.4.0, back up outside .beads/ with the existing CLI. The one-way schema migration belongs to the operator, with one migrating clone per synced database. Running bd migrate schema gives consent without another prompt. BD_ALLOW_MIGRATE and BD_ALLOW_REMOTE_MIGRATE provide standing consent for their respective routes, so keep them unset during routine use. Preserve a refusal for the operator's decision. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+Before upgrading from Beads 1.3.x to 1.4.0 through 1.4.2, back up outside .beads/ with the existing CLI. The one-way schema migration belongs to the operator, with one migrating clone per synced database. Running bd migrate schema gives consent without another prompt. BD_ALLOW_MIGRATE and BD_ALLOW_REMOTE_MIGRATE provide standing consent for their respective routes, so keep them unset during routine use. Preserve a refusal for the operator's decision. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
 
 Full reference: https://github.com/snarkipus/opencode-beads/blob/main/docs/diagnostics.md`;

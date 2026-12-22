@@ -11,11 +11,12 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6`, and
-  `2.3.0` for development typing only. The only import is
-  `import type { Plugin } from "@opencode/plugin"`, so the package installs
-  nothing from OpenCode and runs on the host's runtime.
-- Pinned host source for 2.3.0: `anomalyco/opencode` [`a6b15d33daf6ab7d35569f6d711fdb630b9f04e7`](https://github.com/anomalyco/opencode/tree/a6b15d33daf6ab7d35569f6d711fdb630b9f04e7).
+- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7`, and
+  `2.6.7` for development typing only. Production source uses type-only imports
+  from `@opencode/plugin` and its `promise/tool`, `promise/session`, and
+  `promise/command` subpaths. The adapter runs on the OpenCode host’s runtime.
+- Development source: [OpenCode 2.6.7](https://github.com/anomalyco/opencode/tree/e78283a2217c8c7501c5b45a4687ab1781f8e8c2).
+- Pinned host source for 2.3.0 (support floor): `anomalyco/opencode` [`a6b15d33daf6ab7d35569f6d711fdb630b9f04e7`](https://github.com/anomalyco/opencode/tree/a6b15d33daf6ab7d35569f6d711fdb630b9f04e7).
 - Pinned host source for 2.4.1: `anomalyco/opencode` [`6f0514052a3c859894ad01bb14cc14dda1e44b96`](https://github.com/anomalyco/opencode/tree/6f0514052a3c859894ad01bb14cc14dda1e44b96).
 - Pinned host source for 2.4.2: `anomalyco/opencode` [`fc31a485317970bcf6be7b431a9830aaef875731`](https://github.com/anomalyco/opencode/tree/fc31a485317970bcf6be7b431a9830aaef875731).
 - Pinned host source for 2.4.4: `anomalyco/opencode` [`5b84793faccfc258d866080ae3d9bdc3586c6ae9`](https://github.com/anomalyco/opencode/tree/5b84793faccfc258d866080ae3d9bdc3586c6ae9).
@@ -79,12 +80,12 @@ records the native cases and the fork/revert request observations.
 
 The 2.5.1 marker covers the [tagged release](https://github.com/anomalyco/opencode/releases/tag/v2.5.1) at `d98c6c183c72d0f9aa66108721b2a27c04936df2`. The JavaScript plugin loader is unchanged. SDK changes include GUI icon names. Host changes include Code Mode subcall interruption status and top-level repair routing, plus an additive environment-secret migration and a transient blob-hash migration retry. See the [bounded qualification](compatibility-evidence.md#opencode-251-native-qualification).
 
-The 2.6.6 marker covers [tagged source](https://github.com/anomalyco/opencode/tree/bd15a6c20e7fc1af357e209f5627f184e644c40c). See the [native qualification](compatibility-evidence.md#opencode-266-native-qualification).
+The 2.6.7 marker covers [tagged source](https://github.com/anomalyco/opencode/tree/e78283a2217c8c7501c5b45a4687ab1781f8e8c2). See the [native qualification](compatibility-evidence.md#opencode-267-native-qualification).
 
 When reviewing the next OpenCode qualification baseline, check the root
 `packageManager` in that exact release tag. Review any change to the exact Bun
 version before updating the local [development pin](../package.json), which CI and
-release workflows also read. The [OpenCode v2.6.6 manifest](https://github.com/anomalyco/opencode/blob/v2.6.6/package.json)
+release workflows also read. The [OpenCode v2.6.7 manifest](https://github.com/anomalyco/opencode/blob/v2.6.7/package.json)
 pins `bun@1.4.4`.
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
@@ -100,7 +101,9 @@ records the release link, reviewed baseline and SDK outcome. Newer unreviewed
 releases fail the independent monitor even if SDK checks pass. Retrieval/install
 or compatibility failures remain failures, not successful no-change results.
 
-Review the release notes and relevant tagged source before deliberately advancing
+Before releasing host-facing changes, check the support floor on demand with
+the existing `beads-contract` SDK checks (`opencode_version: v2.3.0`) or their
+local equivalent. Review the release notes and relevant tagged source before deliberately advancing
 the reviewed-version file. Passing SDK checks does not automatically admit a new
 host version, change the pinned SDK, update consumer installations or establish
 live-host/model qualification. The monitor creates no issues, PRs or releases;
@@ -127,7 +130,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).

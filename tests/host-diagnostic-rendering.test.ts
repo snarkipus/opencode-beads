@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderHealthReport, type DiagnosticsSnapshot } from "../src/diagnostics";
 import * as diagnosticPresentation from "../src/diagnostics";
+import { MINIMUM_BD_VERSION } from "../src/guard";
 import type { PluginHealthObservation } from "../src/diagnostics-collection";
 import { presentationFixture } from "./host-diagnostic-fixture";
 
@@ -220,16 +221,14 @@ PATH: \`/fixture\`
 | Recorded bd version | — | 1.3.4 = CLI |
 | Git hooks | — | 0/5 installed · 5 missing/unreadable/unresolved |
 | Sync target | ✅ | Resolved · origin |`);
-  const incompatible = renderHealthReport(
-    {
-      ...ready,
-      guard: { kind: "unsupported", installed: "1.3.0" },
-      context: "withheld",
-      hooks: "failed: unsupported",
-      syncTarget: undefined,
-    },
-    2000,
-  );
+  const unsupported = {
+    ...ready,
+    guard: { kind: "unsupported", installed: "1.3.0" },
+    context: "withheld",
+    hooks: "failed: unsupported",
+    syncTarget: undefined,
+  } satisfies DiagnosticsSnapshot;
+  const incompatible = renderHealthReport(unsupported, 2000);
   expect(incompatible).toBe(`## Beads diagnostics — ❌ Unhealthy
 
 DATE: \`1970-01-01T00:00:02.000Z\`
@@ -238,7 +237,7 @@ VERSION: @snarkipus/opencode-beads \`2.2.1\`
 
 PATH: \`not observed\`
 
-bd CLI unavailable or below the supported minimum.
+bd CLI is below the supported minimum.
 
 **Plugin** ❌ Unhealthy
 
@@ -255,7 +254,7 @@ bd CLI unavailable or below the supported minimum.
 
 | Check | Status | Value |
 |---|---|---|
-| bd CLI | ❌ | 1.3.0 (needs ≥1.3.1) |
+| bd CLI | ❌ | 1.3.0 (needs ≥${MINIMUM_BD_VERSION}) |
 | Workspace | — | not observed |
 | Recorded bd version | — | 1.3.4 = CLI |
 | Git hooks | — | observation failed |
@@ -263,14 +262,61 @@ bd CLI unavailable or below the supported minimum.
 
 **Actions**
 
-- Install or upgrade bd to ≥1.3.1, then start a new session. Check: \`bd version\`.`);
+- Upgrade bd to ≥${MINIMUM_BD_VERSION}, then start a new session. Check: \`bd version\`.`);
   expect(incompatible).toContain("❌ Unhealthy");
   expect(incompatible).toContain("| Git hooks | — | observation failed |");
+  const incompatibleDetails = renderHealthReport(unsupported, 2000, true);
+  expect(incompatibleDetails.split("\nDetails: ")[0]).toContain(incompatible);
+  const { findings } = JSON.parse(incompatibleDetails.split("\nDetails: ")[1]!);
+  expect(findings).toContainEqual(
+    expect.objectContaining({ id: "cli-unsupported", class: "incompatible", producer: "bd version" }),
+  );
   const noEvidence = renderHealthReport({}, 2000);
   expect(noEvidence).not.toContain("✅ Healthy");
   expect(noEvidence).toContain("| Sync target | — | Unknown · native listing not performed |");
   expect(noEvidence).not.toMatch(/Remote history|Source-Git freshness/);
   expect(noEvidence).toContain("No checks assessed");
+});
+
+test.each([false, true])("unconfirmed CLI version is unhealthy in diagnostics (details: %p)", (details) => {
+  const ready = presentationFixture();
+  const report = renderHealthReport(
+    {
+      ...ready,
+      commands: { ...ready.commands, missing: ["oc-beads:show"] },
+      guard: { kind: "unavailable" },
+      context: "missing",
+      local: undefined,
+      hooks: undefined,
+      syncTarget: undefined,
+    },
+    2000,
+    details,
+  );
+  const [summary, evidence] = report.split("\nDetails: ");
+  expect(summary).toContain("## Beads diagnostics — ❌ Unhealthy");
+  expect(summary).toContain("| bd CLI | ❌ | version not confirmed |");
+  expect(summary).toContain("| Workspace | — | not observed |");
+  expect(summary?.split("**Actions**\n\n")[1]?.split("\n")[0]).toBe(
+    "- Run `bd version` first to confirm the CLI version.",
+  );
+  expect(summary).not.toMatch(/not found|install|upgrade/i);
+  if (!details) return;
+
+  const { findings } = JSON.parse(evidence!);
+  expect(findings).toContainEqual(
+    expect.objectContaining({ id: "cli-unavailable", class: "failed", producer: "bd version" }),
+  );
+  expect(findings).not.toContainEqual(expect.objectContaining({ id: "workspace-unknown" }));
+});
+
+test("diagnostics help distinguishes unconfirmed CLI versions from confirmed versions below minimum", () => {
+  const row = diagnosticPresentation.DIAGNOSTICS_HELP.split("\n").find((line) => line.startsWith("| bd CLI |"));
+  expect(row).toContain("version not confirmed");
+  expect(row).toContain(`below minimum ${MINIMUM_BD_VERSION}`);
+  expect(row).toContain("run bd version first");
+  expect(row).toContain("upgrade a confirmed below-minimum version");
+  expect(row).not.toMatch(/not found|install/i);
 });
 
 test("remote history is omitted in normal mode and explained once when requested for a local-only store", () => {

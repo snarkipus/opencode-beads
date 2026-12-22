@@ -8,6 +8,13 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## Plugin 2.8.2
+
+Earlier native checks carry forward for previously admitted hosts. The maintenance
+changes were checked with the automated suite and packed-plugin smoke test.
+TypeScript consumer checks used non-hoisted dependencies with the OpenCode
+SDK at 2.3.0 and 2.6.7. No new live host matrix is claimed.
+
 ## Plugin 2.8.1
 
 Host admission and the 2.8.0 qualification below carry forward. Offline replay
@@ -43,6 +50,23 @@ On Linux, the packaged workflow guidance from [the pre-bump source](https://gith
 was sampled on OpenCode 2.6.5 with Beads 1.3.4 and GPT-6.2 Sol for init, sync,
 audit, compact and restore. These were guidance checks, not administrative writes
 or a new qualification of every supported host.
+
+## OpenCode 2.6.7 native qualification
+
+The original 2.8.2 candidate withheld registration. A trial adding only 2.6.7 to
+host admission passed on Linux x64 with Beads 1.3.4 and a scripted loopback
+provider. Checks covered registration, reads, denial, Stop, replay, handoff,
+write recovery, checkpoints, permissions and skill delivery. GUI registration
+was checked, not rendering. This was not a live model or workstation upgrade.
+
+The 2.8.2 archive before the development SDK update (SHA-256 `120478f14d9513e415c29bf36ffd7ab9c4cc39812b2cca2bf1696bb0a71ad5c2`)
+passed registration, read, denial, Stop, replay and handoff again on the same
+host and CLI with a scripted provider in an adapted harness. The final local
+archive (SHA-256 `c4a81298548d8b63ef15c96aa2d6322d4ba9452133128bca06a168112cddfa06`)
+differs in unpacked contents only in the development SDK pin in `package.json`.
+
+OpenCode 2.6.7 clears experimental `env_secret` rows during migration. Rolling
+back the executable alone will not restore them.
 
 ## OpenCode 2.6.6 native qualification
 
@@ -95,6 +119,30 @@ The 2.3.0 run deferred repeated idle reports with outstanding work. The historic
 canaries used Beads 1.3.4 on Linux and stopped a pending permission request, not an
 already-running `bd` process. Reopening a saved session is not compaction or
 cross-provider replay. These runs do not establish live database upgrade behavior.
+
+## Beads 1.4.2 CLI qualification
+
+The CLI contract passed in disposable repositories with checksum-verified
+Linux amd64 Beads 1.4.2 (`581c4b783`). The [upgrade notes](https://github.com/gastownhall/beads/blob/v1.4.2/CHANGELOG.md#142---2026-12-21)
+retain schema v74 and limit changes to `bd connect` HTTP transport: credential
+refresh, read retries and failure reporting for multi-ID `bd dep list`.
+`beads.edges` requests one ID. These checks did not exercise a live HTTP backend.
+
+## Beads 1.4.1 CLI qualification
+
+The [scheduled check](https://github.com/snarkipus/opencode-beads/actions/runs/50766931945)
+flagged a passing CLI for review. The full CLI contract also passed on the
+2.8.1 release source (`c754156`) with checksum-verified Linux amd64 Beads
+1.4.1 (`10e87ad8d`) in disposable repositories with migration consent unset.
+
+On a fresh embedded store, a second actor could not close a live claim.
+An attributed comment and guarded unclaim succeeded. After assignment by
+name alone, a different actor could close the issue, as documented upstream.
+On a separate unmigrated 1.3.4 store, `ready` required an operator decision
+(v66 to v74); full prime returned guidance with a skipped-memory notice.
+No migration, server upgrade or new live model run was performed. This
+review changes the CLI baseline only, not the supported range or the
+advisory integration inventory.
 
 ## Beads 1.4.0 CLI qualification
 

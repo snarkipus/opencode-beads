@@ -91,6 +91,46 @@ export function matchesAssigneeView(value: unknown, view: "ready" | "list" | "se
 }
 
 /**
+ * Verify the attributed reply from one native comment addition.
+ * @param value Parsed native comment receipt.
+ * @param id Exact issue ID submitted with the comment.
+ * @param author Fixture executor passed to both author and actor flags.
+ * @param text Literal submitted comment body.
+ */
+export function matchesCommentReceipt(value: unknown, id: string, author: string, text: string): boolean {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    value.id.trim() !== "" &&
+    "issue_id" in value &&
+    value.issue_id === id &&
+    "author" in value &&
+    value.author === author &&
+    "text" in value &&
+    value.text === text
+  );
+}
+
+/**
+ * Verify the result of a native guarded release.
+ * @param value Parsed native unclaim receipt.
+ * @param id Exact issue ID previously claimed by the fixture executor.
+ */
+export function matchesReleaseReceipt(value: unknown, id: string): boolean {
+  const rows = issueRows(value);
+  const row = rows[0];
+  return (
+    rows.length === 1 &&
+    row?.id === id &&
+    row.status === "open" &&
+    (row.assignee === undefined || row.assignee === null || row.assignee === "")
+  );
+}
+
+/**
  * Recognize the native diagnostic for a missing single issue.
  * @param error Failure from the native show invocation.
  * @param id Exact requested issue ID.
@@ -185,7 +225,9 @@ export async function runContract(root: string): Promise<number> {
   async function bd(cwd: string, args: readonly string[]): Promise<string> {
     const argv = [...args];
     const write =
-      (["init", "create", "update", "close", "reopen", "remember", "setup", "migrate", "dep"].includes(argv[0] ?? "") &&
+      (["init", "create", "update", "unclaim", "close", "reopen", "remember", "setup", "migrate", "dep"].includes(
+        argv[0] ?? "",
+      ) &&
         !(argv[0] === "dep" && argv[1] === "list")) ||
       (argv[0] === "comments" && argv[1] === "add");
     const terminator = argv.indexOf("--");
@@ -566,6 +608,28 @@ export async function runContract(root: string): Promise<number> {
       ]),
     );
     check(discovered, "bd create --deps discovered-from:<id> succeeds");
+    // Subsequent closure and reopen checks use the original issue, leaving this fixture free for release.
+    if (discovered) {
+      const claimed = issueRows(
+        await attemptJson("claim disposable release issue", repo, ["update", discovered, "--claim", "--json"]),
+      );
+      const hasHolder =
+        claimed.length === 1 &&
+        claimed[0]?.id === discovered &&
+        claimed[0].status === "in_progress" &&
+        claimed[0].assignee === actor;
+      check(hasHolder, "claim establishes the exact release fixture and holder");
+      if (hasHolder) {
+        const released = await attemptJson("release disposable issue through the holder guard", repo, [
+          "unclaim",
+          discovered,
+          "--if-assignee",
+          actor,
+          "--json",
+        ]);
+        check(matchesReleaseReceipt(released, discovered), "unclaim returns one matching open and unassigned issue");
+      }
+    }
     const closed = issueRows(
       await attemptJson("bd close --reason", repo, ["close", id, "--reason=contract", "--json"]),
     )[0];
@@ -648,6 +712,7 @@ export async function runContract(root: string): Promise<number> {
       "--",
       text,
     ]);
+    check(matchesCommentReceipt(added, id, actor, text), "comments add returns an ID, exact issue, author and text");
     const nativeID = issueId(added);
     const populated = issueRows(await read(id));
     const comments = issueRows(populated[0]?.comments);

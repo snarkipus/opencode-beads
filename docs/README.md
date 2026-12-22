@@ -3,7 +3,8 @@
 ## Start here
 
 - **Using the plugin?** Start with [installation and first use](../README.md).
-- **Troubleshooting an installation?** Read the [diagnostics reference](diagnostics.md).
+- **Upgrading?** Check the [plugin upgrade steps](user-guide.md#upgrading) and [Beads store upgrade procedure](user-guide.md#native-beads-store-behavior).
+- **Troubleshooting?** Start with the [user guide checks](user-guide.md#troubleshooting) and use the [diagnostics reference](diagnostics.md) to interpret the report.
 - **Maintaining the integration?** Start with the [canonical specs](#canonical-specs) and the [OpenCode integration reference](opencode-sdk-contract.md).
 
 ## Where each kind of truth lives
