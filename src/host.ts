@@ -310,7 +310,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
           editor.namespace({
             name: "beads",
             description:
-              "Permissioned Beads daily-loop reads and writes. Search this namespace for current signatures; inspect outcome and completeness before dependent work.",
+              "Permissioned Beads operations. Confirm signatures; inspect outcomes and completeness before dependent work.",
           });
           for (const tool of createContinuityTools(
             { location: ctx.location, permission: ctx.permission!, session: { get: ctx.session.get! } },

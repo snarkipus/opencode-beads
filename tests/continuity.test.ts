@@ -112,6 +112,20 @@ const comment = { id: "task-1", text: "  'handoff'  " };
 const commentID = "008e6f05-56cb-5787-9dfb-bba8e0b225d5";
 const commentReply = { id: commentID, issue_id: comment.id, author: actor, text: comment.text };
 const threadInput = { id: row.id };
+const migrationRefusal = new PrimeProcessError(
+  1,
+  JSON.stringify(
+    {
+      error: "private stderr: schema migration required",
+      hint: "private hint",
+      migrate_consent: { current_version: 66, human_decision_required: true, required_version: 74 },
+      schema_version: 1,
+    },
+    null,
+    2,
+  ),
+  "bd show",
+);
 const submission = {
   ...commentReply,
   created_at: "2026-12-01T10:00:00.123Z",
@@ -513,6 +527,10 @@ describe("continuity catalog and executor attribution", () => {
       expect(tool.options).toEqual({ namespace: "beads", permission: "shell", codemode: true });
       expect(tool.output).toHaveProperty("anyOf");
     }
+    const find = f.registered("find").description;
+    expect(find).toMatch(/\bready work\b/i);
+    expect(find).toMatch(/\bpriority\b/i);
+    expect(f.registered("get").description).toMatch(/\bissue fields\b/i);
     expect(f.registered("thread").description).toMatch(/discussion.*submission/i);
     expect(f.registered("reopen").description).toMatch(/closed issue.*reason/i);
   });
@@ -953,26 +971,62 @@ describe("reasoned reopen", () => {
   });
 
   test.each([
-    ["prefix resolution", JSON.stringify([{ ...closedIssue, id: "task-123" }])],
-    ["open", JSON.stringify([reopenedIssue])],
-    ["in progress", JSON.stringify([{ ...closedIssue, status: "in_progress" }])],
-    ["ambiguous", JSON.stringify([closedIssue, closedIssue])],
-    ["missing status", JSON.stringify([{ id: row.id }])],
-    ["malformed", "{"],
-    ["nonzero exit", new PrimeProcessError(1, "read failed", "bd show", JSON.stringify([closedIssue]))],
-  ])("withholds the write after %s preflight", async (_label, evidence) => {
+    ["prefix resolution", JSON.stringify([{ ...closedIssue, id: "task-123" }]), /different issue ID/i],
+    ["open", JSON.stringify([reopenedIssue]), /requires .* closed/i],
+    ["in progress", JSON.stringify([{ ...closedIssue, status: "in_progress" }]), /requires .* closed/i],
+    ["ambiguous", JSON.stringify([closedIssue, closedIssue]), /usable issue/i],
+    ["missing status", JSON.stringify([{ id: row.id }]), /requires .* closed/i],
+    ["malformed", "{private parser input", /usable issue/i],
+    [
+      "nonzero exit",
+      new PrimeProcessError(
+        1,
+        "private stderr: schema migration requires an operator decision",
+        "bd show",
+        JSON.stringify([{ ...closedIssue, notes: "private stdout" }]),
+      ),
+      /CLI could not read/i,
+    ],
+  ] as const)("withholds the write after %s preflight", async (_label, evidence, cause) => {
     const f = fixture();
     if (typeof evidence === "string") f.output(evidence);
     else f.reply.mockRejectedValue(evidence);
-    const { output } = await f.execute("reopen", reopen);
+    const { output, content } = await f.execute("reopen", reopen);
     expect(output).toEqual({
       operation: "reopen",
       target: row.id,
       actor,
       status: "failed",
-      detail: expect.any(String),
+      detail: expect.stringMatching(cause),
     });
+    expect(content).not.toMatch(/private|task-123|migration|exact requested ID/i);
     expect(f.spawns().map(([, args]) => args[0])).toEqual(["show"]);
+    expect(f.acknowledged).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["timeout", new PrimeTimeoutError(1, "bd show"), /timed out/i, /timed out/i],
+    ["migration refusal", migrationRefusal, /schema migration/i, /operator decision.*schema migration/i],
+  ] as const)("reports %s in get and guarded reopen", async (_label, evidence, getCause, preflightCause) => {
+    const f = fixture();
+    f.reply.mockRejectedValue(evidence);
+    const { output: read } = await f.execute("get", { ids: [row.id] });
+    expect(read).toMatchObject({ status: "failed", detail: expect.stringMatching(getCause) });
+    f.acknowledged.mockClear();
+
+    const { output, content } = await f.execute("reopen", reopen);
+    expect(output).toEqual({
+      operation: "reopen",
+      target: row.id,
+      actor,
+      status: "failed",
+      detail: expect.stringMatching(preflightCause),
+    });
+    expect(content).not.toMatch(/private|migrate_consent|human_decision_required|exact requested ID/i);
+    expect(f.spawns().map(([, args]) => args)).toEqual([
+      ["show", row.id, "--json", "--sandbox"],
+      ["show", row.id, "--json", "--sandbox"],
+    ]);
     expect(f.acknowledged).not.toHaveBeenCalled();
   });
 
@@ -1094,21 +1148,29 @@ describe("continuity outcome evidence", () => {
     expect(f.spawns()).toHaveLength(1);
   });
 
-  test("thread redacts malformed JSON, timeouts and nonzero-exit streams", async () => {
-    for (const failure of [
-      `[{"notes":"private truncated text`,
-      new PrimeTimeoutError(1, "private command diagnostic"),
-      new PrimeProcessError(1, "private stderr", "bd show", "private stdout"),
-    ]) {
-      const f = fixture();
-      if (typeof failure === "string") f.output(failure);
-      else f.reply.mockRejectedValue(failure);
-      const result = await f.execute("thread", threadInput);
-      expect(result.output).toMatchObject({ status: "failed", detail: expect.any(String) });
-      expect(JSON.stringify(result)).not.toContain("private");
-      expect(JSON.stringify(f.acknowledged.mock.calls)).not.toContain("private");
-      expect(f.spawns()).toHaveLength(1);
-    }
+  test.each([
+    ["malformed JSON", `[{"notes":"private truncated text`, /usable discussion/i],
+    ["timeout", new PrimeTimeoutError(1, "private command diagnostic"), /timed out/i],
+    ["migration refusal", migrationRefusal, /operator decision.*schema migration/i],
+    [
+      "other nonzero exit",
+      new PrimeProcessError(1, "private stderr: schema migration required", "bd show", "private stdout"),
+      /usable discussion/i,
+    ],
+  ] as const)("thread reports %s with a private diagnostic", async (_label, failure, cause) => {
+    const f = fixture();
+    if (typeof failure === "string") f.output(failure);
+    else f.reply.mockRejectedValue(failure);
+    const result = await f.execute("thread", threadInput);
+    expect(result.output).toStrictEqual({
+      operation: "thread",
+      target: row.id,
+      status: "failed",
+      detail: expect.stringMatching(cause),
+    });
+    expect(JSON.stringify(result)).not.toMatch(/private|migrate_consent|human_decision_required|v66|v74/i);
+    expect(f.acknowledged.mock.calls).toEqual([["session-1", result.output]]);
+    expect(f.spawns().map(([, args]) => args)).toEqual([["show", row.id, "--include-comments", "--json", "--sandbox"]]);
   });
 
   test("Stop propagates during a thread read without returning or recording the reply", async () => {

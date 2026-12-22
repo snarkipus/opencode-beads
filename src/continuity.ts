@@ -92,6 +92,31 @@ export type Operation =
   | "addDependency"
   | "create"
   | "remember";
+
+const CALL_APPROVAL = "Approval applies to this call; may prompt again.";
+const DESCRIPTIONS: Record<Operation, string> = {
+  find: `Find ready work, list issues, search titles or IDs, or check blocked work. Filter by priority and type only in ready and list views. Check completeness before inferring absence. ${CALL_APPROVAL}`,
+  get: `Show current issue fields, including who is assigned, for up to 25 unique full IDs. Check per-ID failures and completeness. Use thread for discussion. ${CALL_APPROVAL}`,
+  thread:
+    "Read one Beads issue's discussion by full ID to recover submission evidence such as the submitted revision. Returns comments with author, time and any comment ID. Requires separate permission. Completeness is unknown.",
+  edges: `Inspect direct dependencies and parent-child links by full ID and direction. Check blockers or which issues this one is blocking. Optionally filter by one link type. Completeness may be unknown. ${CALL_APPROVAL}`,
+  memories: `Browse memory keys and values with an optional text filter. An empty map is valid. ${CALL_APPROVAL}`,
+  recall: `Retrieve one memory value by exact key. An empty value can still be found. ${CALL_APPROVAL}`,
+  claim: `Claim work by full issue ID, assigning the executor and setting status to in_progress. Record ownership is separate. ${CALL_APPROVAL}`,
+  release: `Unclaim by full issue ID to give up your own assignment. Beads checks assignee and eligibility. ${CALL_APPROVAL}`,
+  note: `Append a checkpoint to an issue's notes field by full ID. ${CALL_APPROVAL}`,
+  comment: `Post a comment by full issue ID with nonblank text. The executor is the author. ${CALL_APPROVAL}`,
+  update: `Change status or priority, or add or remove labels, by full issue ID. Use close or reopen for reasoned transitions. ${CALL_APPROVAL}`,
+  close:
+    "Close one issue by full ID with a required literal reason. Authorizes a status check and native close; already closed issues are refused.",
+  reopen:
+    "Reopen one closed issue by full ID with a required literal reason. Authorizes a status check and the native reopen. Assignment stays with the prior assignee.",
+  addDependency:
+    "Add one directed link by full IDs. For blocks, id depends on dependsOn. One approval covers both reads and the write. Acknowledgement does not imply a new link.",
+  create: `Create a new issue with title, type and priority. Supports parent and discoveredFrom links. Check uncertain outcomes before retrying. ${CALL_APPROVAL}`,
+  remember: `Save, store or overwrite a memory value by key. A landed write can have a failed or indeterminate commit. ${CALL_APPROVAL}`,
+};
+
 type Data = Record<string, unknown>;
 const TOKEN_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/;
 const REOPEN_UNCERTAIN_DETAIL =
@@ -686,8 +711,21 @@ function normalize(operation: Operation, d: Data, stdout: string, actor: string)
 }
 
 /**
- * Check the shared issue-row shape and identity before checking the requested effect.
- * Create also accepts a bare object and reports its generated ID. Successful replies retain the raw row.
+ * Require one valid issue row and retain its original fields.
+ * @param value - Parsed CLI reply, still untrusted.
+ * @param allowBare - Whether the operation accepts a bare issue object.
+ * @throws If the reply does not contain exactly one usable issue.
+ */
+function decodeSingleIssue(value: unknown, allowBare = false): Data & { id: string } {
+  let row: unknown;
+  if (allowBare && record(value)) row = value;
+  else if (Array.isArray(value) && value.length === 1) row = value[0];
+  if (!isIssue(row)) return fail();
+  return row;
+}
+
+/**
+ * Check the issue identity and requested effect. Create reports the generated ID.
  *
  * @param operation - Operation that reads or acknowledges a single issue row.
  * @param d - Validated request, with a single requested ID for get.
@@ -704,11 +742,7 @@ function decodeIssueReply(
   value: unknown,
   actor: string,
 ): Partial<ContinuityResult> {
-  let row: unknown;
-  if (operation === "create" && record(value)) row = value;
-  else if (Array.isArray(value) && value.length === 1 && record(value[0])) row = value[0];
-
-  if (!isIssue(row)) return fail();
+  const row = decodeSingleIssue(value, operation === "create");
   if (operation !== "create" && row.id !== d.id) return fail();
 
   switch (operation) {
@@ -808,6 +842,37 @@ function isExpectedCliFailure(error: unknown): error is PrimeProcessError | Prim
 }
 
 /**
+ * Recognize the native schema migration consent refusal from its structured diagnostic.
+ * @param error - Unsuccessful CLI invocation whose stderr may carry the consent response.
+ */
+function requiresMigrationDecision(error: PrimeProcessError): boolean {
+  try {
+    const reply = parseCliJson(error.stderr);
+    return record(reply) && record(reply.migrate_consent) && reply.migrate_consent.human_decision_required === true;
+  } catch (parseError) {
+    if (!(parseError instanceof CliReplyError)) throw parseError;
+    return false;
+  }
+}
+
+/**
+ * Describe actionable read failures without exposing CLI streams or parser diagnostics.
+ * @param error - Rejection from the runner or reply decoder.
+ * @param source - Private read that failed.
+ * @returns A fixed diagnostic for a timeout or migration refusal, otherwise undefined.
+ */
+function privateReadFailureDetail(error: unknown, source: "preflight" | "thread"): string | undefined {
+  if (error instanceof PrimeTimeoutError)
+    return source === "preflight"
+      ? "Issue preflight timed out while reading the requested issue."
+      : "The Beads CLI timed out while reading the discussion.";
+  if (error instanceof PrimeProcessError && requiresMigrationDecision(error)) {
+    const subject = source === "preflight" ? "Issue preflight" : "Discussion lookup";
+    return `${subject} requires an operator decision on Beads schema migration. Ask the operator whether to migrate or use a Beads version compatible with the current schema.`;
+  }
+}
+
+/**
  * Recognize only the observed single-target JSON conflict; other write failures remain uncertain.
  *
  * @param error - CLI failure that may carry the conflict diagnostic.
@@ -887,16 +952,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
     return {
       name: operation,
       options: { namespace: "beads", permission: "shell", codemode: true },
-      description:
-        operation === "addDependency"
-          ? "Add one directed link by full IDs. For blocks, id depends on dependsOn. One approval covers both reads and the write. Acknowledgement does not imply a new link."
-          : operation === "thread"
-            ? "Read one Beads issue's discussion by full ID to recover submission evidence such as the submitted revision. Returns comments with author, time and any comment ID. Requires separate permission. Completeness is unknown."
-            : operation === "reopen"
-              ? "Reopen one closed issue by full ID with a required literal reason. Authorizes a status check and the native reopen. Assignment stays with the prior assignee."
-              : operation === "close"
-                ? "Close one issue by full ID with a required literal reason. Authorizes a status check and native close; already closed issues are refused."
-                : `Beads ${operation}: fixed permissioned operation. No new saved grant; ask may prompt again.`,
+      description: DESCRIPTIONS[operation],
       input: definition.input,
       output: definition.output,
       /**
@@ -997,7 +1053,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         ): Partial<ContinuityResult> {
           // Either stream or a JSON parser diagnostic may contain issue fields and comment text.
           if (operation === "thread")
-            return { status: "failed", detail: "The Beads CLI did not return a usable discussion" };
+            return {
+              status: "failed",
+              detail: privateReadFailureDetail(error, "thread") ?? "The Beads CLI did not return a usable discussion",
+            };
           if (transition) return { status: "uncertain", detail: uncertainty };
           const failure = {
             status: failureStatus(operation, write, error, data.id),
@@ -1040,8 +1099,8 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           try {
             const stdout = await bd(directory, args, options);
             signal.throwIfAborted();
-            const { issue } = decodeIssueReply("get", { id: args[1] }, parseCliJson(stdout), actor);
-            if (!issue) return "Issue preflight could not verify the exact requested ID.";
+            const issue = decodeSingleIssue(parseCliJson(stdout));
+            if (issue.id !== args[1]) return "Issue preflight returned a different issue ID.";
             if (!transition) return undefined;
             if (operation === "close") {
               if (typeof issue.status !== "string" || !issue.status.trim())
@@ -1052,8 +1111,12 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             return "Reopen requires the requested issue to be closed. The preflight did not establish a closed state.";
           } catch (error) {
             signal.throwIfAborted();
-            if (!isExpectedCliFailure(error)) throw error;
-            return "Issue preflight did not return one usable issue with the exact requested ID.";
+            const detail = privateReadFailureDetail(error, "preflight");
+            if (detail !== undefined) return detail;
+            if (error instanceof CliReplyError) return "Issue preflight did not return one usable issue.";
+            if (error instanceof PrimeProcessError)
+              return "Issue preflight failed because the Beads CLI could not read the requested issue.";
+            throw error;
           }
         }
 

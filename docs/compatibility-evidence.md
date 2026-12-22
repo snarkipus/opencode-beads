@@ -8,6 +8,23 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## Plugin 2.8.1
+
+Host admission and the 2.8.0 qualification below carry forward. Offline replay
+with OpenCode Code Mode 2.6.5 confirmed all 16 signatures and discovery of
+ready work. Three paired sessions on OpenCode 2.6.5 with Beads 1.3.4 and
+GPT-6.2 Sol (medium) compared guidance using pre-bump discovery metadata.
+The existing guidance was retained. This was not a new host matrix run.
+
+On the same host, CLI and model, a packed candidate recovered a failed
+approach and the next authorized action after compaction and in a fresh
+session. The final discussion diagnostic fix came after that exercise.
+
+With the corrected package, registered tools using simulated permissions
+and real Beads 1.4.0 reported a migration refusal against a disposable
+schema v66 store. `get`, `thread`, `note`, `close` and `reopen` stopped at
+the read; the issue was unchanged. Timeout coverage used simulated failures.
+
 ## Plugin 2.8.0
 
 Host admission is unchanged from 2.7.0. Six Linux sessions on OpenCode 2.6.5
