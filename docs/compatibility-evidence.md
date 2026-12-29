@@ -8,6 +8,18 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## Plugin 2.8.3
+
+Adds only [OpenCode 2.7.0](#opencode-270-native-qualification) to host admission. Earlier host evidence carries forward. Development typing remains on SDK 2.6.7.
+
+## OpenCode 2.7.0 native qualification
+
+Published 2.8.2 withheld registration. Its selector-only trial on Linux x64 with a controlled provider and disposable Beads 1.3.4 store passed registration, typed reads, permission denial, stop, replay and handoff. Checkpoint, compaction-window, cold permission, wire, skill and write-replay controls also passed. One interrupted note remained a single mutation through restart, fork and revert. The GUI inventory probe passed after correcting the fixture observer ID, not the plugin.
+
+The 2.8.3 candidate (SHA-256 `5f4f302fdb38ff2387fda9448c810ca085ba9050d05ca065967cc158d2bbaf3e`) passed the six core cases again, plus large-output and managed crash recovery. Initial managed probes queried the home directory instead of the project. Scoping both `/api/plugin` and `/api/model` to the workspace with `location[directory]` fixed the harness. The interrupted note appeared once after recovery in this case, not a general exactly-once guarantee.
+
+No live inference, desktop UI, Windows host, model-specific tool updates or downgrade was tested. OpenCode adds `tool_state` and `tool_blob` to its own database, not the Beads store.
+
 ## Plugin 2.8.2
 
 Earlier native checks carry forward for previously admitted hosts. The maintenance

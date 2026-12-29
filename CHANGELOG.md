@@ -18,6 +18,12 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.8.3]
+
+### Changed
+
+- Support OpenCode 2.7.0 alongside previously supported hosts. No Beads upgrade or configuration change is required.
+
 ## [2.8.2]
 
 ### Changed
@@ -610,7 +616,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.2...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.3...HEAD
+[2.8.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.3
 [2.8.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.2
 [2.8.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.1
 [2.8.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.0
