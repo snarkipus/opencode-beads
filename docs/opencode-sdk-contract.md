@@ -11,7 +11,7 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7`, and
+- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7 || 2.7.0`, and
   `2.6.7` for development typing only. Production source uses type-only imports
   from `@opencode/plugin` and its `promise/tool`, `promise/session`, and
   `promise/command` subpaths. The adapter runs on the OpenCode host’s runtime.
@@ -82,10 +82,12 @@ The 2.5.1 marker covers the [tagged release](https://github.com/anomalyco/openco
 
 The 2.6.7 marker covers [tagged source](https://github.com/anomalyco/opencode/tree/e78283a2217c8c7501c5b45a4687ab1781f8e8c2). See the [native qualification](compatibility-evidence.md#opencode-267-native-qualification).
 
+The 2.7.0 marker covers [tagged source](https://github.com/anomalyco/opencode/tree/0bca64a044e2313bc4120aabb9b7eef995dcee1c). See the [native qualification](compatibility-evidence.md#opencode-270-native-qualification). Host tool-definition tracking requires `tool_updates` and model support; it does not replay Beads writes.
+
 When reviewing the next OpenCode qualification baseline, check the root
 `packageManager` in that exact release tag. Review any change to the exact Bun
 version before updating the local [development pin](../package.json), which CI and
-release workflows also read. The [OpenCode v2.6.7 manifest](https://github.com/anomalyco/opencode/blob/v2.6.7/package.json)
+release workflows also read. The [OpenCode v2.7.0 manifest](https://github.com/anomalyco/opencode/blob/v2.7.0/package.json)
 pins `bun@1.4.4`.
 
 The job selects the highest stable OpenCode version from 2.0.0 onward by default,
@@ -130,7 +132,7 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7`,
+`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7 || 2.7.0`,
 emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
 (`src/host-admission.ts`). Governing rule:
 [Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).
