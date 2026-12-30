@@ -38,11 +38,20 @@ before acting, especially for moved or detached dotted IDs.
 
 Get chosen IDs together (at most 25); the adapter performs sequential single-ID
 reads. Inspect per-ID failures and `complete`; an all-failed get is failed, not
-missing. There is no snapshot-consistency or transaction promise. Use small
-bounded fan-out only for independent reads (for example at most eight candidates
-with `Promise.allSettled`). Inspect fulfilled values for operation success, keep
-rejected or failed outcomes as unknowns, and return relevant fields. Honor
-Stop/Cancel without counting on outstanding reads to finish. Return memory keys
+missing. There is no snapshot-consistency or transaction promise.
+
+When the next lookup follows directly from a result, pass the returned IDs to
+that lookup in the same `execute`. For example, loop over the issues from
+`find` and await `edges` for each relevant ID in turn. Prefer sequential reads
+against one store, even for independent lookups. Compose only as far as the
+next decision that needs judgment.
+
+Check each operation's status and completeness. Join and filter results in
+code; return the evidence needed to decide, including failed IDs, partial
+results and unknowns. Treat rejected or failed reads as unknown, not empty.
+Honor Stop/Cancel without counting on outstanding reads to finish.
+
+Return memory keys
 first, then recall selected keys. A found empty memory differs from a missing key; memories retains a
 key-to-value map, including a successful empty map.
 
