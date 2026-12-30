@@ -18,6 +18,12 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [2.8.4]
+
+### Changed
+
+- Beads Code Mode guidance now recommends sequential reads against one store, passing IDs directly between lookups in the same execution and returning compact evidence that preserves failures and unknowns. No runtime, permission or configuration changes.
+
 ## [2.8.3]
 
 ### Changed
@@ -616,7 +622,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.3...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.4...HEAD
+[2.8.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.4
 [2.8.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.3
 [2.8.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.2
 [2.8.1]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.1

@@ -8,6 +8,10 @@ later refactors. Plugin 2.5.0 retains these host receipts from earlier candidate
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
+## Plugin 2.8.4
+
+Host admission and [2.8.3 qualification](#plugin-283) carry forward. Four fresh OpenCode 2.7.0 sessions exercised the revised Code Mode guidance with Beads 1.4.2 on disposable embedded and direct server stores (Dolt 2.6.0 for the server). Both unique winners were claimed and both ties left unclaimed. The lab denied a subsequent Git status check in each claim run, so those final explanations were not observed. This is not a performance comparison or Beads 1.5.0 qualification.
+
 ## Plugin 2.8.3
 
 Adds only [OpenCode 2.7.0](#opencode-270-native-qualification) to host admission. Earlier host evidence carries forward. Development typing remains on SDK 2.6.7.

@@ -17,7 +17,7 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The supported ranges and install pin below apply to plugin 2.8.3.
+The supported ranges and install pin below apply to plugin 2.8.4.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ For existing Beads stores, back up with the current CLI before upgrading it. Mov
 
    ```json
    {
-     "plugins": ["@snarkipus/opencode-beads@2.8.3"]
+     "plugins": ["@snarkipus/opencode-beads@2.8.4"]
    }
    ```
 
