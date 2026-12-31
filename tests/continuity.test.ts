@@ -609,7 +609,7 @@ describe("continuity request translation", () => {
           detail: expect.stringContaining("preflight"),
         });
         expect(f.spawns().map(([, args]) => args)).toEqual([["show", row.id, "--json", "--sandbox"]]);
-        expect(f.acknowledged).not.toHaveBeenCalled();
+        expect(f.acknowledged.mock.calls).toStrictEqual(name === "edges" ? [["session-1", output]] : []);
       });
     test(`${label} uses the exact approved argv in the invocation directory`, async () => {
       const f = fixture();

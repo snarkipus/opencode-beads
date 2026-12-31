@@ -346,7 +346,7 @@ export async function runContract(root: string): Promise<number> {
       (await attemptJson("bd update --claim", repo, ["update", id, "--claim", "--json"])) !== undefined,
       "bd update <id> --claim --json succeeds",
     );
-    const checkpoint = `Validated append contract.\n${literalText}`;
+    const checkpoint = `- Validated append contract.\n- ${literalText}`;
     const appended = (await attemptJson("bd update --append-notes", repo, [
       "update",
       id,
@@ -386,7 +386,10 @@ export async function runContract(root: string): Promise<number> {
         "--json",
       ]),
     );
-    const child = await attemptJson("create option-like title and selected fields", repo, [
+    const description = "--assignee=contract-description";
+    const acceptance = "--priority=0";
+    const design = "--labels=contract-design";
+    const child = await attemptJson("create with flag-like text fields", repo, [
       "create",
       "--title",
       "--assignee=x",
@@ -395,11 +398,11 @@ export async function runContract(root: string): Promise<number> {
       "--priority",
       "1",
       "--description",
-      "contract-marker description",
+      description,
       "--acceptance",
-      "contract acceptance",
+      acceptance,
       "--design",
-      "contract design",
+      design,
       "--parent",
       parent!,
       "--deps",
@@ -415,9 +418,10 @@ export async function runContract(root: string): Promise<number> {
         childRecord?.title === "--assignee=x" &&
         !childRecord.assignee &&
         childRecord.created_by === actor &&
-        childRecord.acceptance_criteria === "contract acceptance" &&
-        childRecord.design === "contract design",
-      "create preserves flag-like title as data, generated ID, selected fields and no auto-assignee",
+        childRecord.description === description &&
+        childRecord.acceptance_criteria === acceptance &&
+        childRecord.design === design,
+      "create returns flag-like text fields, a generated ID and no auto-assignee",
     );
     for (const type of ["bug", "feature", "chore"]) {
       const value = await attemptJson(`create ${type}`, repo, [
@@ -448,6 +452,16 @@ export async function runContract(root: string): Promise<number> {
           matches.length === 1 && matches[0]?.id === childId,
           `${view} supports declared filters, terminator and bounded array result`,
         );
+        if (view === "list") {
+          const stored = matches[0];
+          check(
+            stored?.id === childId &&
+              stored.description === description &&
+              stored.acceptance_criteria === acceptance &&
+              stored.design === design,
+            "a fresh list returns the stored flag-like description, acceptance and design verbatim",
+          );
+        }
       }
       for (const view of ["ready", "list", "search"]) {
         const text = view === "search" ? ["--", "contract"] : [];

@@ -1168,6 +1168,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             const detail =
               operation === "addDependency" ? `${args[1] === data.id ? "id" : "dependsOn"}: ${failure}` : failure;
             const output: ContinuityResult = { ...base, status: "failed", detail };
+            if (!write) notify(output);
             return { output, content: JSON.stringify(output) };
           }
           const item = operation === "get" ? { id: args[1] } : data;
