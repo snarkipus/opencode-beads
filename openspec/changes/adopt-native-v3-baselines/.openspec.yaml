@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-31
+goal: Adopt Beads 1.5.0 and exact OpenCode 2.7.0 for safe, composable native
+  workflows
