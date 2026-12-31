@@ -851,11 +851,25 @@ function isExpectedCliFailure(error: unknown): error is PrimeProcessError | Prim
 }
 
 /**
- * Recognize the native schema migration consent refusal from its structured diagnostic.
+ * Recognize a native migration refusal, allowing surrounding diagnostic lines on stderr.
  * @param error - Unsuccessful CLI invocation whose stderr may carry the consent response.
+ * @throws An unexpected JSON parser fault.
  */
 function requiresMigrationDecision(error: unknown): boolean {
-  return error instanceof PrimeProcessError && error.stderr.includes('"migrate_consent":');
+  if (!(error instanceof PrimeProcessError)) return false;
+  // Native JSON starts on its own line, even when a notice precedes it.
+  for (const [candidate] of error.stderr.matchAll(/^\{(?:[^\r\n]*\}|[ \t]*\r?\n[\s\S]*?^\})[ \t]*\r?$/gm)) {
+    let reply: unknown;
+    try {
+      reply = parseCliJson(candidate);
+    } catch (parseError) {
+      if (!(parseError instanceof CliReplyError)) throw parseError;
+      continue;
+    }
+    if (record(reply) && record(reply.migrate_consent) && reply.migrate_consent.human_decision_required === true)
+      return true;
+  }
+  return false;
 }
 
 const MIGRATION_HANDOFF = `Beads refused store access. Stop. An operator must decide about migration. Back up first with the older bd version that last worked with this store. Upstream notes: ${BEADS_UPGRADE_NOTES}.`;
@@ -882,7 +896,8 @@ function readTimeoutDetail(error: unknown, source: "preflight" | "thread"): stri
 function claimRefusal(error: unknown, id: unknown): "already-assigned" | "blocked" | undefined {
   if (typeof id !== "string" || !(error instanceof PrimeProcessError) || error.exitCode !== 1 || error.stdout.trim())
     return;
-  const line = error.stderr.trim().split("\n").at(-1)!;
+  const stderr = error.stderr.replaceAll("\r\n", "\n");
+  const line = stderr.trim().split("\n").at(-1)!;
   let data: unknown;
   try {
     data = parseCliJson(line);
@@ -913,7 +928,7 @@ function claimRefusal(error: unknown, id: unknown): "already-assigned" | "blocke
     error.stdout === "" &&
     Object.keys(data).length === 3 &&
     Object.keys(failure).length === 2 &&
-    error.stderr === `${failure.error}\n${line}\n`
+    stderr === `${failure.error}\n${line}\n`
   )
     return "blocked";
 }
@@ -1070,7 +1085,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             }
             const detail = failureDetail(error);
             // Keep diagnostics that do not carry Beads' override advice.
-            const overrideAdvice = /force|override|(?:^|\s)-f(?:\s|$)/i.test(detail);
+            const overrideAdvice = /\b(?:force|override)\b|(?:^|\s)-f(?:\s|$)/i.test(detail);
             if (refusal === "already-assigned") {
               return {
                 status: "not-claimed",

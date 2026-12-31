@@ -1,8 +1,10 @@
 # Beads diagnostics reference
 
-`/oc-beads:diagnostics` reports observed integration conditions in compact Plugin
-and Beads tables. It captures a result once; primary and compaction replay use that
-saved result. The timestamp describes capture time, not current live state on replay.
+Start with `/oc-beads:diagnostics` in the affected project. Check the package version and project path before acting on the report. If you’re reading a replay after compaction, the timestamp belongs to the original check. Run the command again for a fresh result.
+
+**Context loaded but issue reads fail?** Check the Beads section, not just the plugin heading. Use [troubleshooting](user-guide.md#troubleshooting) for next steps.
+
+[Read the report](#reading-the-report) · [Plugin checks](#plugin-checks) · [Beads checks](#beads-checks)
 
 | Invocation | Result |
 | --- | --- |
@@ -20,9 +22,12 @@ resource or public command is needed.
 
 ## Reading the report
 
-✅ **Healthy** means an assessed check matches. ⚠️ **Mismatch** means an observed
-setup difference. ❌ **Unhealthy** means known incompatibility or integration
-failure. **—** means unobserved or unassessed. Overall and section headings use the
+- ✅ **Healthy** — the check matched expectations.
+- ⚠️ **Mismatch** — the observed setup differs from expectations.
+- ❌ **Unhealthy** — the integration failed or a version is incompatible.
+- **—** — the check was not observed or assessed.
+
+Overall and section headings use the
 worst assessed check; neutral rows remain visible without contributing severity or
 heading counts. With no assessed checks, the heading says **No checks assessed**.
 A healthy heading does not claim that every neutral row was measured.
@@ -109,7 +114,7 @@ decide whether to check installation, PATH, or the running version.
 
 | Row | Source and values | Meaning, response and verification |
 | --- | --- | --- |
-| bd CLI | Native `bd version`: supported version, below-minimum version (`needs ≥1.5.0`), `version not confirmed`, or not observed. | A below-minimum or unconfirmed version is unhealthy. For an unconfirmed version, run `bd version` first. For a below-minimum version, back up with the current CLI before replacing it. The operator decides whether to upgrade and whether to consent to any migration. The [validated CLI contract baseline](compatibility-evidence.md#beads-150-cli-contract) is 1.5.0. |
+| bd CLI | Native `bd version`: supported version, below-minimum version (`needs ≥1.5.0`), `version not confirmed`, or not observed. | A below-minimum or unconfirmed version is unhealthy. For an unconfirmed version, run `bd version` first. For a below-minimum version, back up with the current CLI before replacing it. The operator decides whether to upgrade and whether to consent to any migration. The [validated CLI contract baseline](compatibility-evidence.md#beads-151-cli-contract) is 1.5.1. |
 | Workspace | Config-only `bd context --json`: `Located`, `Not initialized`, `Probe failed`, `Withheld` or not observed. | Located identifies native-resolved context, not integrity. A failed probe or uninitialized workspace is unhealthy. A below-minimum CLI leaves the workspace observation withheld. Inspect context/location evidence; initialization is human-directed, never automatic repair. |
 | Recorded bd version | Bounded `.local_version` under the resolved `beads_dir`. | `1.3.4 = CLI` and `1.3.1 ≠ CLI 1.3.4` are informational and do not affect health or counts. `none`, unreadable, truncated, unsupported, unavailable or running-version unavailable stays neutral. Compare the recorded value and `bd version`; review native upgrade guidance if they differ, not sync or migration steps. |
 | Git hooks | Qualified native `bd hooks list --json`. | Installed/total counts include shims. Optional missing/unreadable/unresolved hooks and empty, failed or withheld evidence are neutral. For a confirmed below-minimum CLI, hook listing is withheld. Outdated or unrecognized installed hooks are mismatch. Review layout and customization before installation, then verify with `bd hooks list`. |

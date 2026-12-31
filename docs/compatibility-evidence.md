@@ -1,10 +1,10 @@
 # Compatibility evidence
 
-This page summarizes native checks supporting the compatibility listed in the
-[README](../README.md). Admission and qualification are separate: the ranges in
-the README do not mean every patch was tested. Each report identifies the
-candidate and exact environment it exercised; these are not new runs against
-later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
+For installation requirements, see [supported versions](../README.md#supported-versions). To check what was tested for 3.0.0, start with the packed qualification below, then see the [CLI contract](#beads-150-cli-contract) and [host admission checks](#plugin-300).
+
+A supported version is one the plugin accepts. A qualification result applies only to the package and environment named in that report. Later releases may cite earlier results without repeating the run.
+
+**Historical coverage.** Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
 
@@ -82,6 +82,10 @@ All six expected gate sets matched in each case. Both runs chained dependent
 reads within a program, with no collateral changes. This demonstrates chaining
 on this graph, not a pass for the short task or a speed comparison.
 
+## Beads 1.5.1 CLI contract
+
+The same Linux x64 contract passed with checksum-verified Beads 1.5.1 and the 1.5.0 minimum. [1.5.1](https://github.com/gastownhall/beads/releases/tag/v1.5.1) addresses a shared-workspace lockout. These tests do not qualify shared-server upgrades or concurrent first startup.
+
 ## Beads 1.5.0 CLI contract
 
 The Linux x64 CLI contract passed on checksum-verified Beads 1.5.0. A claim against
@@ -111,7 +115,9 @@ the trial.
 Migration, restore, clone adoption and shared-server upgrades are outside
 plugin qualification. See the [upstream upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
 
-## Development candidate host admission
+## Plugin 3.0.0
+
+The packed host trials above predate the final error-handling fixes. The final package was checked with a disposable SDK consumer, not another live model run.
 
 Registered plugin checks verify that OpenCode 2.7.0, including build metadata,
 is admitted and that 2.6.7, 2.7.1 and prereleases are refused. Type checks and

@@ -18,15 +18,20 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [3.0.0]
+
 ### Changed
 
-- Require exact OpenCode 2.7.0 and align the optional peer and development SDK pins. The published 2.8.4 pin remains available with a host it admits and Beads 1.3.1 or later.
+- **Breaking:** The plugin now requires exactly OpenCode 2.7.0 and Beads 1.5.0 or later. The optional peer and development SDK both target 2.7.0. The CLI contract was verified on Beads 1.5.0 and 1.5.1.
+- **Before upgrading**, back up existing stores with the current CLI. Older CLIs stop at the version check. If Beads requires migration consent, the plugin stops and leaves that decision to the operator. See the [upgrade guide](docs/user-guide.md#upgrading) and [Beads release notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
+- To stay on an older setup, pin plugin 2.8.4 with Beads 1.3.1 or later and a [compatible host](docs/user-guide.md#historical-host-compatibility).
 
-- Require Beads 1.5.0 or later and validate the CLI contract on 1.5.0. Older CLIs stop at the version check with backup-first guidance and an operator-owned upgrade decision. Plugin 2.8.4 remains an exact pin for Beads 1.3.1 or later with an OpenCode host supported by that release.
+### Fixed
 
-- Report confirmed local blocked claims as refused and keep unfamiliar claim failures uncertain. The packaged guidance explains when to stop and how to renew a claim lease through the native CLI.
-
-- Stop typed operations on Beads store refusals that require operator consent. Report a backup-first handoff and keep dispatched writes uncertain. Migration, restore, clone adoption and shared-server upgrades are outside plugin qualification. See the [upstream upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
+- Confirmed local blocked claims return `not-claimed`, including responses with Windows line endings. Unrecognized failures after dispatch remain `uncertain`.
+- If Beads requires migration consent, a multi-issue `get` now fails as a whole instead of returning partial results. The plugin leaves the decision to the operator.
+- Claim errors no longer suggest forcing an override.
+- The session reminder now includes dependency reads that failed their preflight check.
 
 ## [2.8.4]
 
@@ -632,7 +637,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.4...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v3.0.0
 [2.8.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.4
 [2.8.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.3
 [2.8.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.2

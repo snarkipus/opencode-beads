@@ -2,10 +2,12 @@
 
 ## Start here
 
-- **Using the plugin?** Start with [installation and first use](../README.md).
-- **Upgrading?** Check the [plugin upgrade steps](user-guide.md#upgrading) and [Beads store upgrade procedure](user-guide.md#native-beads-store-behavior).
-- **Troubleshooting?** Start with the [user guide checks](user-guide.md#troubleshooting) and use the [diagnostics reference](diagnostics.md) to interpret the report.
-- **Maintaining the integration?** Start with the [canonical specs](#canonical-specs) and the [OpenCode integration reference](opencode-sdk-contract.md).
+- [Install and verify the plugin](../README.md#installation), then [try a read-only request](../README.md#first-use).
+- [Upgrade from 2.x](user-guide.md#upgrading) or [check which hosts work with an older release](user-guide.md#historical-host-compatibility).
+- [Choose a workflow](user-guide.md#workflows-and-commands), [configure the plugin](user-guide.md#plugin-options) or [delegate an issue](user-guide.md#task-agent).
+- [Troubleshoot by symptom](user-guide.md#troubleshooting) or [interpret a diagnostics report](diagnostics.md#reading-the-report).
+
+For maintainers: [Canonical specs](#canonical-specs) · [OpenCode integration](opencode-sdk-contract.md) · [Compatibility evidence](compatibility-evidence.md)
 
 ## Where each kind of truth lives
 

@@ -1207,6 +1207,10 @@ describe("continuity outcome evidence", () => {
   for (const [form, refusal] of [
     ["plain", migrationRefusal],
     ["prefixed", prefixedMigrationRefusal],
+    [
+      "prefixed with trailing diagnostics",
+      new PrimeProcessError(1, `${prefixedMigrationRefusal.stderr}\nprivate trailing diagnostic {notice}\n`, "bd show"),
+    ],
   ] as const) {
     test.each([
       ["get", { ids: [row.id, "task-unread"] }, "failed", ["show", row.id, "--json", "--sandbox"]],
@@ -1220,7 +1224,7 @@ describe("continuity outcome evidence", () => {
       const { output, content } = await f.execute(operation, input);
       expect(output.status).toBe(status);
       expect(content).not.toMatch(
-        /auto-applying|smart gate|migrate_consent|human_decision_required|v74|bd (?:migrate|dolt|sync)|--force/,
+        /auto-applying|smart gate|migrate_consent|human_decision_required|v74|bd (?:migrate|dolt|sync)|--force|private trailing diagnostic/,
       );
       expect(output.detail).toMatch(
         /stop.*operator must decide.*back up first with the older bd version that last worked with this store.*\/releases\/tag\/v1\.5\.0/i,
@@ -1241,16 +1245,22 @@ describe("continuity outcome evidence", () => {
   }
 
   test.each([
-    new PrimeProcessError(1, "schema migration mentions migrate_consent without a structured field", "bd show"),
-    new PrimeProcessError(1, "ordinary error", "bd show", migrationRefusal.stderr),
-  ])("continues a batch when stderr has no structured migration field", async (error) => {
+    ["an ordinary mention", "schema migration mentions migrate_consent without a structured field", ""],
+    ["quoted prose", 'Issue text mentions the field "migrate_consent": but gives no decision', ""],
+    ["a false decision flag", '{"migrate_consent":{"human_decision_required":false}}', ""],
+    ["an absent decision flag", '{"migrate_consent":{"severity":"blocking"}}', ""],
+    ["a non-boolean decision flag", '{"migrate_consent":{"human_decision_required":"true"}}', ""],
+    ["a refusal on stdout only", "ordinary error", migrationRefusal.stderr],
+  ] as const)("continues a batch with %s", async (_label, stderr, stdout) => {
     const f = fixture();
-    f.reply.mockRejectedValueOnce(error).mockResolvedValueOnce(JSON.stringify([row]));
+    f.reply
+      .mockRejectedValueOnce(new PrimeProcessError(1, stderr, "bd show", stdout))
+      .mockResolvedValueOnce(JSON.stringify([row]));
     const { output, content } = await f.execute("get", { ids: ["task-other", row.id] });
     expect(output).toMatchObject({
       status: "acknowledged",
       issues: { [row.id]: row },
-      failed: [{ id: "task-other", detail: expect.stringContaining(error.stderr) }],
+      failed: [{ id: "task-other", detail: expect.stringContaining(stderr) }],
       complete: false,
     });
     expect(content).not.toContain("An operator must decide");
@@ -1707,6 +1717,42 @@ describe("continuity outcome evidence", () => {
       expect(f.spawns()).toHaveLength(7);
     } finally {
       decoder.mockRestore();
+    }
+  });
+
+  test.each([
+    ["Unable to enforce the assignment policy.", false],
+    ["Use --force to continue.", true],
+    ["Use -f to continue.", true],
+    ["You can force the claim.", true],
+    ["You can override the refusal.", true],
+  ] as const)("handles claim diagnostic %s for both refusal outcomes", async (diagnostic, advice) => {
+    for (const status of ["not-claimed", "uncertain"] as const) {
+      const f = fixture();
+      const stderr =
+        status === "not-claimed"
+          ? JSON.stringify({
+              error: "1 of 1 issues failed to update",
+              failed: [
+                {
+                  id: row.id,
+                  error: `updating issue: issue already claimed: already assigned to holder. ${diagnostic}`,
+                },
+              ],
+              schema_version: 1,
+            })
+          : diagnostic;
+      f.reply
+        .mockResolvedValueOnce(JSON.stringify([row]))
+        .mockRejectedValueOnce(new PrimeProcessError(1, stderr, "bd update"));
+      const { output, content } = await f.execute("claim", { id: row.id });
+      expect(output.status).toBe(status);
+      if (advice) {
+        expect(output.detail).toMatch(/refused the claim|inspect current issue state/i);
+        expect(content).not.toContain(diagnostic);
+      } else {
+        expect(output.detail).toContain(diagnostic);
+      }
     }
   });
 

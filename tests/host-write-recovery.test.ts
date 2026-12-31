@@ -77,15 +77,21 @@ async function registeredClaimFailure(error: PrimeProcessError, id = blockedTarg
   }
 }
 
-test("registered claim reports the captured blocked refusal without a recovery gap", async () => {
-  const { result, recovery } = await registeredClaimFailure(blockedReply);
-  expect({ status: result.output.status, gap: recovery.includes("Known persistence gaps:") }).toEqual({
-    status: "not-claimed",
-    gap: false,
-  });
-  expect(result.output.detail).toMatch(/issue is blocked/i);
-  expect(JSON.stringify(result)).not.toContain("--force");
-});
+test.each([
+  ["LF", blockedReply],
+  ["CRLF", new PrimeProcessError(1, blockedClaimStderr.replaceAll("\n", "\r\n"), "bd update")],
+] as const)(
+  "registered claim reports the captured %s blocked refusal without a recovery gap",
+  async (_label, reply) => {
+    const { result, recovery } = await registeredClaimFailure(reply);
+    expect({ status: result.output.status, gap: recovery.includes("Known persistence gaps:") }).toEqual({
+      status: "not-claimed",
+      gap: false,
+    });
+    expect(result.output.detail).toMatch(/issue is blocked/i);
+    expect(JSON.stringify(result)).not.toContain("--force");
+  },
+);
 
 test("registered claim accepts a matching local refusal with different issue and blocker IDs", async () => {
   const id = "example.new-issue";
@@ -105,6 +111,7 @@ test.each([
   ],
   ["unexpected prelude", new PrimeProcessError(1, `warning\n${blockedClaimStderr}`, "bd update")],
   ["trailing diagnostic", new PrimeProcessError(1, `${blockedClaimStderr}extra\n`, "bd update")],
+  ["bare CR line endings", new PrimeProcessError(1, blockedClaimStderr.replaceAll("\n", "\r"), "bd update")],
   [
     "mismatched target",
     new PrimeProcessError(1, blockedClaimStderr.replaceAll(blockedTarget, "proof-other"), "bd update"),
