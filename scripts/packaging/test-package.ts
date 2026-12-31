@@ -176,11 +176,22 @@ try {
   await fs.mkdir(consumerDir);
   await fs.writeFile(
     path.join(consumerDir, "package.json"),
-    JSON.stringify({ private: true, dependencies: { [sourceManifest.name]: archive } }),
+    JSON.stringify({
+      private: true,
+      dependencies: { [sourceManifest.name]: archive, "@opencode/plugin": SUPPORTED_OPENCODE_RANGE },
+    }),
   );
   await run(["bun", "install", "--ignore-scripts"], consumerDir);
 
-  const packageDir = path.join(consumerDir, "node_modules", ...sourceManifest.name.split("/"));
+  const consumerModules = path.join(consumerDir, "node_modules");
+  const { version: sdkVersion } = JSON.parse(
+    await fs.readFile(path.join(consumerModules, "@opencode", "plugin", "package.json"), "utf8"),
+  ) as { version?: string };
+  if (sdkVersion !== SUPPORTED_OPENCODE_RANGE) {
+    throw new Error(`Expected consumer SDK ${SUPPORTED_OPENCODE_RANGE}, got ${sdkVersion ?? "unknown"}`);
+  }
+
+  const packageDir = path.join(consumerModules, ...sourceManifest.name.split("/"));
   const manifest = JSON.parse(
     await fs.readFile(path.join(packageDir, "package.json"), "utf-8"),
   ) as typeof sourceManifest;
@@ -273,9 +284,9 @@ try {
    * Exercise the installed public setup without dependency injection, using fresh local
    * registries. Dispose the captured registrations before returning the observations.
    * @param options Configuration passed through the public setup context.
-   * @param hostVersion OpenCode version reported by the fixture.
    */
-  async function exercisePackedSetup(options: Record<string, unknown>, hostVersion = "2.3.0") {
+  async function exercisePackedSetup(options: Record<string, unknown>) {
+    const hostVersion = sdkVersion;
     const registeredHooks: string[] = [];
     const requestHooks = new Map<string, (event: SessionContext) => Promise<void> | void>();
     const tools: Info[] = [];
@@ -701,7 +712,7 @@ try {
   }
 
   // Replay the full setup, invocation and disposal sequence for each option set.
-  const vanilla = await exercisePackedSetup({}, "2.7.0");
+  const vanilla = await exercisePackedSetup({});
   if (vanilla.registeredHooks.join(",") !== "context,compaction") {
     throw new Error(`Packed plugin registered unexpected session hooks: ${vanilla.registeredHooks.join(",")}`);
   }
@@ -767,7 +778,7 @@ try {
     throw new Error("Package archive changed during consumer validation");
   }
 
-  console.log(`Validated ${archiveName} (${archiveChecksum}); loaded packed V2 plugin`);
+  console.log(`Validated ${archiveName} (${archiveChecksum}); loaded packed V2 plugin with consumer SDK ${sdkVersion}`);
 } finally {
   await fs.rm(tempDir, { recursive: true, force: true });
 }

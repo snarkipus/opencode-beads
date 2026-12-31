@@ -5,7 +5,13 @@ import type {
   SyncTargetObservation,
   collectHooks,
 } from "./diagnostics-collection";
-import { MINIMUM_BD_VERSION, type BeadsWorkspace, type GuardResult } from "./guard";
+import {
+  BEADS_UPGRADE_NOTES,
+  MINIMUM_BD_VERSION,
+  unsupportedBeadsVersionMessage,
+  type BeadsWorkspace,
+  type GuardResult,
+} from "./guard";
 import type { RequestCapabilities } from "./guidance";
 import { isSupportedOpenCodeVersion, SUPPORTED_OPENCODE_RANGE } from "./host-admission";
 
@@ -146,7 +152,8 @@ function assessGuard(guard: GuardObservation | undefined, observedAt: string): G
   }
   if (guard?.kind === "unsupported") {
     assessment.cliRow = ["bd CLI", 2, `${guard.installed ?? "below minimum"} (needs ≥${MINIMUM_BD_VERSION})`];
-    assessment.action = `Upgrade bd to ≥${MINIMUM_BD_VERSION}, then start a new session. Check: \`bd version\`.`;
+    assessment.workspaceRow = ["Workspace", null, "Withheld"];
+    if (guard.installed) assessment.action = unsupportedBeadsVersionMessage(guard.installed);
     assessment.summary = "bd CLI is below the supported minimum.";
     assessment.finding = {
       id: "cli-unsupported",
@@ -156,8 +163,8 @@ function assessGuard(guard: GuardObservation | undefined, observedAt: string): G
       scope: "confirmed session",
       observedAt,
       observation: `CLI ${guard.installed ?? "unknown"} is below the supported minimum`,
-      meaning: "Context admission remains unchanged.",
-      action: "Upgrade bd in an authorized workflow; verify the version and context.",
+      meaning: "Workspace, hook and remote collection were withheld.",
+      action: assessment.action,
     };
     return assessment;
   }
@@ -232,7 +239,7 @@ function assessHooks(
         hooks,
         "Native hook collection was not attempted; hook status is unobserved.",
         undefined,
-        "session location unconfirmed",
+        hooks === "withheld: session location unconfirmed" ? "session location unconfirmed" : "confirmed session",
       );
       return { row: ["Git hooks", null, "Withheld"], findings };
     }
@@ -306,28 +313,33 @@ function assessHooks(
  * Report registered sync target and history status separately; registration does not establish reachability or freshness.
  *
  * @param target - Local native registration evidence, if available.
- * @param locationWithheld - Whether an unconfirmed session location prevented collection.
+ * @param guardKind - Current CLI and workspace state, including any reason for withholding collection.
  * @param historyRequested - Whether the selector requested a comparison that this report cannot perform.
  * @param observedAt - Timestamp shared by the captured findings.
  */
 function assessRemote(
   target: SyncTargetObservation | undefined,
-  locationWithheld: boolean,
+  guardKind: GuardObservation["kind"] | undefined,
   historyRequested: boolean,
   observedAt: string,
 ): { row: Row; findings: Finding[]; requestedSummary?: string } {
   const localOnly = target?.state === "local-only";
   const targetAssessed = target?.state === "resolved" || localOnly;
-  const missingTarget = locationWithheld ? "session location unconfirmed" : "native listing not performed";
+  const unsupported = guardKind === "unsupported";
+  const missingTarget = guardKind === "withheld" ? "session location unconfirmed" : "native listing not performed";
   let targetValue: string;
-  if (target?.state === "resolved") targetValue = `Resolved · ${target.name}`;
+  if (unsupported) targetValue = "Withheld · bd CLI is below the supported minimum";
+  else if (target?.state === "resolved") targetValue = `Resolved · ${target.name}`;
   else if (localOnly) targetValue = "Local-only";
   else targetValue = `Unknown · ${target?.state === "unknown" ? target.reason : missingTarget}`;
 
   let targetProducer = "local diagnostic scope";
   let targetMeaning =
     "The target check observes native registration of origin. Reachability and synchronization remain unmeasured.";
-  if (target?.state === "unknown" && target.listingSkipped) {
+  if (unsupported) {
+    targetProducer = "bd version";
+    targetMeaning = "Remote listing was withheld after the CLI version check.";
+  } else if (target?.state === "unknown" && target.listingSkipped) {
     targetProducer = "bd context --json";
     targetMeaning =
       "The strict-readonly remote listing was skipped because native context could not establish a supported direct Dolt workspace.";
@@ -342,6 +354,8 @@ function assessRemote(
   const historyUnavailable = "No qualified Beads history probe is available";
   let historyReason = "The local sync target check does not compare history.";
   if (localOnly) historyReason = "There is no registered native remote to compare.";
+  else if (unsupported)
+    historyReason = "Remote observations were withheld because the CLI is below the supported minimum.";
   else if (historyRequested) historyReason = `${historyUnavailable}.`;
 
   return {
@@ -350,7 +364,7 @@ function assessRemote(
       {
         id: "sync-target",
         module: "beads",
-        class: targetAssessed ? "ok" : "unknown",
+        class: unsupported ? "not-checked" : targetAssessed ? "ok" : "unknown",
         producer: targetProducer,
         scope: "confirmed session",
         observedAt,
@@ -738,12 +752,7 @@ function interpretHealthReport(snapshot: DiagnosticsSnapshot, time: string) {
   if (guidance.duplicateRequest) findings.push(guidance.duplicateRequest);
   const skillAssessment = assessSkill(skill, local?.sharedSkill, time);
   findings.push(...skillAssessment.findings);
-  const remote = assessRemote(
-    snapshot.syncTarget,
-    guard?.kind === "withheld",
-    snapshot.historyRequested === true,
-    time,
-  );
+  const remote = assessRemote(snapshot.syncTarget, guard?.kind, snapshot.historyRequested === true, time);
   findings.push(...remote.findings);
   const context = assessContext(snapshot.context, snapshot.contextObservation?.version, guard, time);
   if (context.finding) findings.push(context.finding);
@@ -756,7 +765,9 @@ function interpretHealthReport(snapshot: DiagnosticsSnapshot, time: string) {
   pluginRows.push([
     "Host",
     host === undefined ? null : hostSupported ? 0 : 2,
-    host ? `OpenCode ${host}${hostSupported ? "" : " unsupported"}` : "not observed",
+    host
+      ? `OpenCode ${host}${hostSupported ? "" : ` unsupported (requires ${SUPPORTED_OPENCODE_RANGE})`}`
+      : "not observed",
   ]);
   const commandAssessment = assessCommands(commands);
   pluginRows.push(commandAssessment.row);
@@ -897,7 +908,7 @@ Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to requ
 
 | Check | Source, values and useful response |
 |---|---|
-| Host | Observed OpenCode version; admitted versions (${SUPPORTED_OPENCODE_RANGE}) are healthy, unsupported is unhealthy, unknown is neutral. Check the operator's OpenCode version; upgrades are operator-owned. |
+| Host | Observed OpenCode version; OpenCode ${SUPPORTED_OPENCODE_RANGE} is supported, unsupported is unhealthy, unknown is neutral. Check the operator's OpenCode version; upgrades are operator-owned. |
 | Commands | Effective command registry vs package definitions: present/expected when membership is complete, missing or changed is mismatch, registration failed is unhealthy, list incomplete or lookup unavailable is neutral. Review overrides, then rerun diagnostics. Matching descriptions do not prove ownership; clipping at our 512-character evidence cap is details-only. |
 | Skill | Packaged oc-beads and effective skill registry plus scoped shared Beads skill readability: active, absent, overridden or unavailable. Packaged load failure is unhealthy, absent/overridden is mismatch; missing shared skill alone is informational. Review configured skill overrides, then rerun diagnostics. |
 | Typed tools | Registration state: Registered, Requested, not registered (unhealthy), Not requested (neutral) or not observed. Registration does not grant operation permissions. Check diagnostics details and actual tool discovery. |
@@ -905,7 +916,7 @@ Use /oc-beads:diagnostics remote or /oc-beads:diagnostics details remote to requ
 | AGENTS Configured | Bounded root AGENTS.md (or confirmed session directory) recognized full/minimal/Codex bd markers: bd block, duplicate bd blocks (repeated full blocks, mismatch), no bd block, no AGENTS.md, unreadable or truncated (neutral). Markers do not establish complete guidance or runtime harness availability. Review customization before edits; check root and last-request scope/counts/times in details. |
 | Write outcomes | Existing unresolved write evidence only (mismatch). Inspect actual operation/readback before any retry; this row is absent without a recorded gap. |
 | Read outcomes | Failed or incomplete typed read awaiting a request reminder (mismatch). Inspect current state before relying on the outcome. |
-| bd CLI | Native version observation: supported version, below minimum ${MINIMUM_BD_VERSION}, version not confirmed, or not observed. An unconfirmed or below-minimum version is unhealthy. For an unconfirmed version, run bd version first. In an authorized workflow, upgrade a confirmed below-minimum version and verify with bd version and a new session. |
+| bd CLI | Native version observation: supported version, below minimum ${MINIMUM_BD_VERSION}, version not confirmed, or not observed. An unconfirmed or below-minimum version is unhealthy. For an unconfirmed version, run bd version first. For a below-minimum version, back up with the current CLI before replacing it. Upgrade and any migration consent are operator decisions. |
 | Workspace | Config-only native context: Located, Not initialized, Probe failed, Withheld or not observed. Located identifies a directory, not database integrity. Review location/context evidence; onboarding is human-directed, never automatic repair. |
 | Recorded bd version | Neutral observation of bounded .local_version under resolved beads_dir: equals CLI, differs from CLI, none, unreadable, unsupported, truncated or unavailable. A difference points to native upgrade guidance. Neither equality nor difference establishes schema state or completed maintenance. |
 | Git hooks | Native bd hooks list reports installation counts including shims. Missing/unreadable/unresolved optional hooks and empty/failed/withheld observations are neutral. Outdated and unrecognized installations are mismatches. Review hook identity, layout and customization before bd hooks install, which writes hooks and may change core.hooksPath. Verify with bd hooks list. This row covers installation only. |
@@ -915,9 +926,9 @@ Remote history is omitted from the normal report. Details record it as Not appli
 
 Below the title and before the summary, DATE is the exact capture timestamp, VERSION the executing package name/version, and PATH the observed native repository root (cwd_repo_root), each in a separate paragraph. Missing root is explicitly not observed; no root is inferred from beads_dir or session cwd. The Beads directory remains in details. Details retains raw command inventory/clipping, hook entries, root marker counts, last-request counts/times, context provenance and finding explanations.
 
-Help skips diagnostic collection. All collected views use version, config-only context, qualified hook listing, bd --readonly dolt remote list --json --sandbox in supported workspaces, cached integration observations and bounded local files. Native listing may open the store, take locks and leave incidental files or timestamp changes. Strict readonly skips native auto-start and maintenance. Server mode may use its configured database connection. No selector contacts the sync remote or fetches history.
-The later ordinary prompt lifecycle can still load full native prime and open or migrate a store under native rules. With Beads 1.4.0 through 1.4.2, Loaded can coexist with a skipped-memories notice and a schema refusal on issue operations. SQL/schema health, maintenance history, complete memory delivery and unique build identity remain unmeasured. Model relay of the saved Markdown is not guaranteed verbatim.
+Help skips diagnostic collection. A confirmed below-minimum CLI runs only bd version, with workspace, hook and remote collection withheld. Other collected views can use config-only context, qualified hook listing and bd --readonly dolt remote list --json --sandbox in supported workspaces, cached integration observations and bounded local files. Native listing may open the store, take locks and leave incidental files or timestamp changes. Strict readonly skips native auto-start and maintenance. Server mode may use its configured database connection. No selector contacts the sync remote or fetches history.
+The later ordinary prompt lifecycle can still load full native prime and open or migrate a store under native rules. Loaded can coexist with a native skipped-memories notice and a schema refusal on issue operations. SQL/schema health, maintenance history, complete memory delivery and unique build identity remain unmeasured. Model relay of the saved Markdown is not guaranteed verbatim.
 
-Before upgrading from Beads 1.3.x to 1.4.0 through 1.4.2, back up outside .beads/ with the existing CLI. The one-way schema migration belongs to the operator, with one migrating clone per synced database. Running bd migrate schema gives consent without another prompt. BD_ALLOW_MIGRATE and BD_ALLOW_REMOTE_MIGRATE provide standing consent for their respective routes, so keep them unset during routine use. Preserve a refusal for the operator's decision. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+If Beads refuses a store pending migration, stop and hand off to the operator. Back up first with the older bd version that last worked with this store. [Beads upgrade notes](${BEADS_UPGRADE_NOTES})
 
 Full reference: https://github.com/snarkipus/opencode-beads/blob/main/docs/diagnostics.md`;

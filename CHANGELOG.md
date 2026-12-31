@@ -18,6 +18,16 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+### Changed
+
+- Require exact OpenCode 2.7.0 and align the optional peer and development SDK pins. The published 2.8.4 pin remains available with a host it admits and Beads 1.3.1 or later.
+
+- Require Beads 1.5.0 or later and validate the CLI contract on 1.5.0. Older CLIs stop at the version check with backup-first guidance and an operator-owned upgrade decision. Plugin 2.8.4 remains an exact pin for Beads 1.3.1 or later with an OpenCode host supported by that release.
+
+- Report confirmed local blocked claims as refused and keep unfamiliar claim failures uncertain. The packaged guidance explains when to stop and how to renew a claim lease through the native CLI.
+
+- Stop typed operations on Beads store refusals that require operator consent. Report a backup-first handoff and keep dispatched writes uncertain. Migration, restore, clone adoption and shared-server upgrades are outside plugin qualification. See the [upstream upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
+
 ## [2.8.4]
 
 ### Changed

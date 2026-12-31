@@ -1,6 +1,6 @@
 # Tasks
 
-Groups 1 through 4 are complete: their Beads are closed with accepted evidence. Their wording is unchanged. Matt accepted the revision. Group 5 proceeds first; group 6 depends on acceptance and closure of group 5.
+Local source accepted with owner exceptions. Checked tasks record completed work, not a blanket qualification pass. Publication requires separate approval.
 
 ## 1. Beads 1.5.0 baseline
 
@@ -34,14 +34,16 @@ The original tasks 5.1 through 5.3 are superseded, not completed. Their numbers 
 
 Replacement tasks:
 
-- [ ] 5.4 Make typed operations stop with the fixed operator handoff when Beads' structured migration-consent field appears in a failed command's error output, and shorten the shared below-minimum message with an upstream link. Use the existing 1.5.0 capture and an exact copy of the retained prefixed capture. Verify through the registered plugin that `get` for two IDs, `thread` and a guarded `claim` return `failed` after one store command, and that a plain `create` stays `uncertain` with its recovery guidance. No result may contain native error text or a remediation command. Show the affected cases failing before the change, keep errors that only mention migration on their existing path, and keep the existing version-only and diagnostics tests passing.
-- [ ] 5.5 Replace the plugin's migration procedures with a short backup-first note and upstream link in the user guide and packaged troubleshooting guide, keeping the rule that agents never consent, migrate or work around a refusal. Record the superseded trial's results, stop and untested areas in compatibility evidence, and describe the support boundary in the changelog. Verify with the documentation, link and guidance tests and a search for remaining plugin-owned migration steps outside historical evidence.
+- [x] 5.4 Make typed operations stop with the fixed operator handoff when Beads' structured migration-consent field appears in a failed command's error output, and shorten the shared below-minimum message with an upstream link. Use the existing 1.5.0 capture and an exact copy of the retained prefixed capture. Verify through the registered plugin that `get` for two IDs, `thread` and a guarded `claim` return `failed` after one store command, and that a plain `create` stays `uncertain` with its recovery guidance. No result may contain native error text or a remediation command. Show the affected cases failing before the change, keep errors that only mention migration on their existing path, and keep the existing version-only and diagnostics tests passing.
+- [x] 5.5 Replace the plugin's migration procedures with a short backup-first note and upstream link in the user guide and packaged troubleshooting guide, keeping the rule that agents never consent, migrate or work around a refusal. Record the superseded trial's results, stop and untested areas in compatibility evidence, and describe the support boundary in the changelog. Verify with the documentation, link and guidance tests and a search for remaining plugin-owned migration steps outside historical evidence.
 
 ## 6. Integrated packed qualification
 
-- [ ] 6.1 Freeze one packed candidate containing groups 1 through 5 and run all existing native probe cases on exact OpenCode 2.7.0 with Beads 1.5.0. Verify the archive checksum, exact versions, cleanup and independent CLI readback.
-- [ ] 6.2 Using the cases and steps from group 4, run the three predeclared uncoached sessions, the blocked-claim session, and recovery after compaction and in a fresh session. Verify composition from attributed call records and durable outcomes from a separate CLI process. Retain every result under the criteria in design.md, with missing telemetry reported separately from no observed chain.
-- [ ] 6.3 Record the candidate, coverage, failures and exclusions in compatibility evidence. Verify the report against the retained receipts and return it with a pass, fail or blocked verdict for owner acceptance.
+- [x] 6.1 Freeze one packed candidate containing groups 1 through 5 and run all existing native probe cases on exact OpenCode 2.7.0 with Beads 1.5.0. Verify the archive checksum, exact versions, cleanup and independent CLI readback.
+  - Exception: live read checker failed; original receipts passed offline only. Stop covered permission wait, not interruption of a running command.
+- [x] 6.2 Using the cases and steps from group 4, run the three predeclared uncoached sessions, the blocked-claim session, and recovery after compaction and in a fresh session. Verify composition from attributed call records and durable outcomes from a separate CLI process. Retain every result under the criteria in design.md, with missing telemetry reported separately from no observed chain.
+  - Exceptions: 3/3 correct claims but 0/3 chains (2/3 required). Live refusal not exercised; scripted refusal verified separately. Report-only recovery passed after an authorized retry following harness cancellation.
+- [x] 6.3 Record the candidate, coverage, failures and exclusions in compatibility evidence. Verify the report against the retained receipts and return it with a pass, fail or blocked verdict for owner acceptance.
 
 ## Workflow follow-up
 

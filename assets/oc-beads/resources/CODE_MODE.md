@@ -81,7 +81,17 @@ acceptance and dependencies before acting. Await an authorized claim and stop
 dependent work unless it acknowledges the actual executor as assignee in
 `in_progress`. A claim never hides a second readback prompt; use get explicitly
 when needed. `not-claimed` requires evidenced non-claim, and `uncertain` requires
-current-state inspection before considering another write.
+current-state inspection before considering another write. If the claim is
+refused because the issue is blocked, report the refusal and stop dependent
+work. Inspect blockers only with separate permission. Do not override the
+refusal, change status, or claim a replacement.
+
+An assignment and its lease are separate. During long work, renew the lease
+before expiry using separately authorized direct shell and the current
+executor actor, as shown in [work within the assigned scope](../SKILL.md#work-within-the-assigned-scope).
+If renewal is unavailable, disclose that limitation. If renewal fails or its
+result is uncertain, stop further writes and verify the current assignee and
+status before continuing.
 
 ## Ordered writes and honest outcomes
 

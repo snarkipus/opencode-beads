@@ -53,7 +53,7 @@ separation do not bypass the model: byte-exact visible relay is not guaranteed.
 
 | Row | Source and values | Meaning, response and verification |
 | --- | --- | --- |
-| Host | Observed OpenCode application version, evaluated against the same selector as plugin registration. | Unsupported is unhealthy; unknown is neutral. Check the operator's OpenCode version and the [supported interface reference](opencode-sdk-contract.md). Installation/upgrades are operator-owned. |
+| Host | Observed OpenCode application version, evaluated against the same exact 2.7.0 selector as plugin registration. | Unsupported versions are unhealthy and show the required version. An unknown version is neutral. Check the operator's OpenCode version and the [supported interface reference](opencode-sdk-contract.md). Installation/upgrades are operator-owned. |
 | Commands | Effective command names/descriptions compared with the existing 30 package definitions. | Complete membership shows `30/30 present`, or e.g. `29/30 · 1 missing` / `30/30 · 1 changed`. Missing/changed is mismatch, registration failure unhealthy, incomplete membership or failed lookup neutral. Review user command overrides and rerun diagnostics. |
 | Skill | Packaged skill load result, full registry membership and rebuild collision evidence; scoped shared skill file readability. Details show up to 128 effective skill IDs. | `oc-beads active`, `absent` or `overridden`; packaged failure is `unavailable`. Absence/override is mismatch, packaged failure unhealthy, lookup/readability gaps neutral. `shared: absent` alone is informational for other harnesses. Review overrides, then check membership in details. |
 | Typed tools | Actual registration state, separate from requested enablement. | `Registered`, `Requested, not registered` (unhealthy), `Not requested` (neutral), or not observed. Registration grants no permissions or assurance that every leaf is visible. Check details and actual tool discovery with the intended agent. |
@@ -97,7 +97,7 @@ eligible request occurred. Load time/version records the preceding load, and age
 alone cannot establish staleness. Potentially landed typed memory writes retire
 cached prime. Shell writes and other external edits can outlive the snapshot.
 Successful prime does not certify complete
-native memory delivery. With Beads 1.4.0 through 1.4.2, **Loaded** can accompany a native
+native memory delivery. **Loaded** can accompany a native
 skipped-memories notice while the store refuses issue operations pending operator
 consent. Consult the notice and actual operation results before relying on access.
 
@@ -109,11 +109,11 @@ decide whether to check installation, PATH, or the running version.
 
 | Row | Source and values | Meaning, response and verification |
 | --- | --- | --- |
-| bd CLI | Native `bd version`: supported version, below-minimum version (`needs ≥1.3.1`), `version not confirmed`, or not observed. | A below-minimum or unconfirmed version is unhealthy. For an unconfirmed version, run `bd version` first. Upgrade a confirmed below-minimum version in an authorized workflow, then verify with `bd version` and a new session. The [validated CLI contract baseline](compatibility-evidence.md#beads-142-cli-qualification) is 1.4.2. |
-| Workspace | Config-only `bd context --json`: `Located`, `Not initialized`, `Probe failed`, `Withheld` or not observed. | Located identifies native-resolved context, not integrity. Failed/withheld/uninitialized is unhealthy; absent evidence neutral. Inspect context/location evidence; initialization is human-directed, never automatic repair. |
+| bd CLI | Native `bd version`: supported version, below-minimum version (`needs ≥1.5.0`), `version not confirmed`, or not observed. | A below-minimum or unconfirmed version is unhealthy. For an unconfirmed version, run `bd version` first. For a below-minimum version, back up with the current CLI before replacing it. The operator decides whether to upgrade and whether to consent to any migration. The [validated CLI contract baseline](compatibility-evidence.md#beads-150-cli-contract) is 1.5.0. |
+| Workspace | Config-only `bd context --json`: `Located`, `Not initialized`, `Probe failed`, `Withheld` or not observed. | Located identifies native-resolved context, not integrity. A failed probe or uninitialized workspace is unhealthy. A below-minimum CLI leaves the workspace observation withheld. Inspect context/location evidence; initialization is human-directed, never automatic repair. |
 | Recorded bd version | Bounded `.local_version` under the resolved `beads_dir`. | `1.3.4 = CLI` and `1.3.1 ≠ CLI 1.3.4` are informational and do not affect health or counts. `none`, unreadable, truncated, unsupported, unavailable or running-version unavailable stays neutral. Compare the recorded value and `bd version`; review native upgrade guidance if they differ, not sync or migration steps. |
-| Git hooks | Qualified native `bd hooks list --json`. | Installed/total counts include shims. Optional missing/unreadable/unresolved hooks and empty, failed or withheld evidence are neutral. Outdated or unrecognized installed hooks are mismatch. Review layout and customization before installation, then verify with `bd hooks list`. |
-| Sync target | Config-only native context and strict-readonly native Dolt remote listing. | `Resolved · origin` means the native default name is listed in a supported direct Dolt context. `Local-only` means an empty listing in a confirmed embedded store. Both are healthy target observations. Missing, failed or ambiguous evidence leaves the target `Unknown` and neutral. |
+| Git hooks | Qualified native `bd hooks list --json`. | Installed/total counts include shims. Optional missing/unreadable/unresolved hooks and empty, failed or withheld evidence are neutral. For a confirmed below-minimum CLI, hook listing is withheld. Outdated or unrecognized installed hooks are mismatch. Review layout and customization before installation, then verify with `bd hooks list`. |
+| Sync target | Config-only native context and strict-readonly native Dolt remote listing. | `Resolved · origin` means the native default name is listed in a supported direct Dolt context. `Local-only` means an empty listing in a confirmed embedded store. Both are healthy target observations. A confirmed below-minimum CLI leaves remote listing withheld. Missing, failed or ambiguous evidence leaves the target `Unknown` and neutral. |
 
 ### Version witnesses
 
@@ -121,13 +121,9 @@ The witness read is limited to 256 bytes and accepts a trimmed three-component
 version. It records equality/difference only. Neither result identifies schema,
 reconciliation, completed maintenance, pending migrations, hook freshness or which
 operation last used the CLI. A missing witness does not diagnose a new store.
-Read the [native upgrade guide](https://github.com/gastownhall/beads/blob/7ef2fd05eb0cd3bdbde051f93cfc14ccf270cdde/docs/getting-started/upgrading.md)
-for native backup and release review responsibilities; diagnostics prescribes no
-migration chain and never reinstates admission holds from witnesses.
-Before upgrading from 1.3.x to 1.4.0 through 1.4.2, back up with the old CLI. Schema
-consent and the choice of one migrator per synced database belong to the operator. Keep
-`BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` unset during routine use because
-they grant standing consent. See [native store behavior](user-guide.md#native-beads-store-behavior).
+Back up with the current CLI before replacing it. If Beads refuses a store
+pending migration, stop and hand off to the operator. Diagnostics does not
+infer a store hold from the recorded version. [Beads upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0)
 
 ### Hook reports and shims
 

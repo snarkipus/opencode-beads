@@ -132,6 +132,11 @@ initialize a store automatically.
 verify a clean working tree and index, and record `HEAD` if it exists. Afterward,
 check `git status` and inspect the diff of any new commit, even if status is clean.
 
+Beads 1.5.0 asks before adopting Beads history from a Dolt remote inferred from
+Git origin. Noninteractive init refuses when it cannot ask. If the operator has
+chosen to adopt, `--yes` confirms adoption. When the operator wants a fresh
+store, `--no-adopt` skips deriving the remote from Git origin.
+
 Template discovers actual available formulas or protos through supported commands
 and optionally inspects a named entry; discovery does not authorize instantiation.
 Report actual entries or unavailability.

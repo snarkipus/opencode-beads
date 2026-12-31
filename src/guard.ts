@@ -1,7 +1,10 @@
 import { PrimeProcessError } from "./prime";
 
 /** Oldest Beads release this adapter supports. */
-export const MINIMUM_BD_VERSION = "1.3.1";
+export const MINIMUM_BD_VERSION = "1.5.0";
+
+/** Upstream upgrade notes for the Beads baseline. */
+export const BEADS_UPGRADE_NOTES = "https://github.com/gastownhall/beads/releases/tag/v1.5.0";
 
 export type Version = readonly [number, number, number];
 
@@ -65,7 +68,7 @@ export async function probeBeadsWorkspace(
     output = await runtime.bd(directory, ["context", "--json"]);
   } catch (error) {
     if (!(error instanceof PrimeProcessError) || error.exitCode !== 1) throw error;
-    // bd 1.3.1 reports absence through this versioned error rather than a successful context.
+    // Native context can report workspace absence through this versioned error.
     const response: unknown = JSON.parse(error.stdout);
     if (typeof response === "object" && response !== null && !Array.isArray(response)) {
       const data = response as Record<string, unknown>;
@@ -169,6 +172,19 @@ export function createGuardRuntime(bd: GuardRuntime["bd"]): GuardRuntime {
 }
 
 /**
+ * Explain the below-minimum refusal and the operator's choices without inferring the store schema.
+ * @param installed - Installed version already parsed and formatted by the CLI guard.
+ */
+export function unsupportedBeadsVersionMessage(installed: string): string {
+  const version = parseVersion(installed);
+  const fallback =
+    version && compareVersions(version, [1, 3, 1]) >= 0
+      ? "To keep this CLI, the operator can pin @snarkipus/opencode-beads@2.8.4 with an OpenCode host that release supports."
+      : "Plugin 2.8.4 also does not support this CLI.";
+  return `Installed bd ${installed} is unsupported. Required: ${MINIMUM_BD_VERSION}. Back up with the current CLI first. The operator decides about upgrades and migration. Upstream notes: ${BEADS_UPGRADE_NOTES}. ${fallback}`;
+}
+
+/**
  * Explain a failed workspace probe or unsupported CLI without suggesting a bypass or store repair.
  * @param result Observed compatibility outcome.
  * @returns No notice for other outcomes, including an uninitialized workspace.
@@ -181,7 +197,7 @@ Beads workflow context was not loaded: the config-only \`bd context --json\` wor
 </beads-notice>`;
     case "unsupported":
       return `<beads-notice>
-Beads workflow context was not loaded: the installed bd ${result.installed} is older than ${MINIMUM_BD_VERSION}, the minimum this OpenCode integration supports. Tell the user to upgrade bd before relying on Beads in this session.
+Beads workflow context was withheld. ${unsupportedBeadsVersionMessage(result.installed)}
 </beads-notice>`;
     default:
       return undefined;

@@ -1,10 +1,144 @@
 import { expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { setupBeads } from "../src/host";
 import { Error as ToolError } from "@opencode/plugin/promise/tool";
 import { executorActor } from "../src/continuity";
 import { PrimeProcessError } from "../src/prime";
 import { type ContextEvent, createHost, toolFixture, nonCodeMode, invocation, sessionInfo } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
+
+test("registered typed get uses only version for Beads 1.4.2", async () => {
+  const f = createHost();
+  const t = toolFixture(f);
+  Object.assign(f.ctx, {
+    location: { directory: "/project", project: { directory: "/project" } },
+    permission: { assert: async () => {} },
+  });
+  Object.assign(f.ctx.session, { get: async () => sessionInfo("/project") });
+  const bd = mock(async (_cwd: string, args: readonly string[]) => {
+    if (args[0] === "version") return "bd version 1.4.2";
+    if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
+    return '[{"id":"task-1"}]';
+  });
+  const cleanup = await setupBeads(f.ctx, {
+    continuityQualified: true,
+    continuity: { bd, realpath: async (value) => value },
+  });
+  try {
+    const get = t.tools.find((tool) => tool.name === "get")!;
+    const outcome = await get.execute({ ids: ["task-1"] }, invocation("s1", "build")).catch((error: unknown) => error);
+    expect(bd.mock.calls.map(([, args]) => args)).toEqual([["version"]]);
+    expect(outcome).toBeInstanceOf(Error);
+    expect(String(outcome)).toMatch(/1\.4\.2.*1\.5\.0.*back up.*operator.*\/releases\/tag\/v1\.5\.0/is);
+    expect(String(outcome)).toContain("@snarkipus/opencode-beads@2.8.4");
+  } finally {
+    await cleanup();
+  }
+});
+
+// Beads 1.5.0 blocked-claim capture: exit 1 and empty stdout.
+const blockedClaimStderr =
+  'cannot claim blocked issue: proof-94m is blocked by [proof-aon] (use --force to override)\n{"error":"1 of 1 issues failed to update","failed":[{"id":"proof-94m","error":"cannot claim blocked issue: proof-94m is blocked by [proof-aon] (use --force to override)"}],"schema_version":1}\n';
+const blockedTarget = "proof-94m";
+const blocker = "proof-aon";
+const blockedReply = new PrimeProcessError(1, blockedClaimStderr, "bd update");
+
+async function registeredClaimFailure(error: PrimeProcessError, id = blockedTarget) {
+  const f = createHost();
+  const { tools } = toolFixture(f);
+  Object.assign(f.ctx, {
+    location: { directory: "/project", project: { directory: "/project" } },
+    permission: { assert: async () => {} },
+  });
+  Object.assign(f.ctx.session, { get: async () => sessionInfo("/project") });
+  const bd = mock(async (_cwd: string, args: readonly string[]) => {
+    if (args[0] === "version") return "1.5.0";
+    if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
+    if (args[0] === "show") return JSON.stringify([{ id }]);
+    throw error;
+  });
+  const cleanup = await setupBeads(f.ctx, {
+    runtime: { guard: async () => ({ kind: "ready" }), prime: async () => "PRIME" },
+    continuityQualified: true,
+    continuity: { bd, realpath: async (path) => path },
+  });
+  try {
+    const ctx = invocation("s1", "build");
+    const result = await tools.find((tool) => tool.name === "claim")!.execute({ id }, ctx);
+    expect(bd.mock.calls.map(([, args]) => args).filter(([name]) => name === "show" || name === "update")).toEqual([
+      ["show", id, "--json", "--sandbox"],
+      ["update", id, "--claim", "--json", "--actor", executorActor(ctx), "--sandbox"],
+    ]);
+    expect(result.output).toMatchObject({ operation: "claim", target: id, actor: executorActor(ctx) });
+    const recovery = (await f.request("s1", "build")).join("\n");
+    return { result, recovery };
+  } finally {
+    await cleanup();
+  }
+}
+
+test("registered claim reports the captured blocked refusal without a recovery gap", async () => {
+  const { result, recovery } = await registeredClaimFailure(blockedReply);
+  expect({ status: result.output.status, gap: recovery.includes("Known persistence gaps:") }).toEqual({
+    status: "not-claimed",
+    gap: false,
+  });
+  expect(result.output.detail).toMatch(/issue is blocked/i);
+  expect(JSON.stringify(result)).not.toContain("--force");
+});
+
+test("registered claim accepts a matching local refusal with different issue and blocker IDs", async () => {
+  const id = "example.new-issue";
+  const output = blockedClaimStderr.replaceAll(blockedTarget, id).replaceAll(blocker, "example-123 example-parent.2");
+  const { result } = await registeredClaimFailure(new PrimeProcessError(1, output, "bd update"), id);
+  expect(result.output.status).toBe("not-claimed");
+});
+
+const [blockedDiagnostic, blockedSummary] = blockedClaimStderr.trimEnd().split("\n") as [string, string];
+
+test.each([
+  ["truncated", new PrimeProcessError(1, blockedSummary + "\n", "bd update")],
+  ["malformed summary", new PrimeProcessError(1, `${blockedDiagnostic}\n{broken JSON\n`, "bd update")],
+  [
+    "extended diagnostic",
+    new PrimeProcessError(1, blockedClaimStderr.replaceAll("to override)", "to override) extra"), "bd update"),
+  ],
+  ["unexpected prelude", new PrimeProcessError(1, `warning\n${blockedClaimStderr}`, "bd update")],
+  ["trailing diagnostic", new PrimeProcessError(1, `${blockedClaimStderr}extra\n`, "bd update")],
+  [
+    "mismatched target",
+    new PrimeProcessError(1, blockedClaimStderr.replaceAll(blockedTarget, "proof-other"), "bd update"),
+  ],
+  [
+    "mismatched streams",
+    new PrimeProcessError(1, `${blockedDiagnostic.replace(blocker, "proof-other")}\n${blockedSummary}\n`, "bd update"),
+  ],
+  [
+    "multiple failures",
+    new PrimeProcessError(
+      1,
+      `${blockedDiagnostic}\n${blockedSummary.replace(/(\{"id".*?\})\]/, "$1,$1]")}\n`,
+      "bd update",
+    ),
+  ],
+  ["mixed output", new PrimeProcessError(1, blockedClaimStderr, "bd update", "unrelated stdout")],
+  ["wrong exit", new PrimeProcessError(2, blockedClaimStderr, "bd update")],
+  [
+    "other schema",
+    new PrimeProcessError(1, blockedClaimStderr.replace('"schema_version":1', '"schema_version":2'), "bd update"),
+  ],
+  [
+    "external dependency",
+    new PrimeProcessError(1, blockedClaimStderr.replaceAll(blocker, "external:another:gate"), "bd update"),
+  ],
+  ["unknown refusal", new PrimeProcessError(1, "Unexpected claim error. Use --force to continue.", "bd update")],
+] as const)("registered claim keeps %s uncertain with readback guidance", async (_label, failure) => {
+  const { result, recovery } = await registeredClaimFailure(failure);
+  expect(result.output.status).toBe("uncertain");
+  expect(recovery).toContain(`claim ${blockedTarget}`);
+  expect(recovery).toContain("before another write");
+  expect([JSON.stringify(result), recovery].join("\n")).not.toMatch(/--force|force the claim/i);
+});
 
 test.each(["acknowledged", "uncertain", "landed-uncommitted"] as const)(
   "typed memory writes with %s status refresh cached sessions once and retain recovery evidence",
@@ -22,7 +156,7 @@ test.each(["acknowledged", "uncertain", "landed-uncommitted"] as const)(
     let output = "BEFORE";
     const prime = mock(async () => output);
     const bd = mock(async (_cwd: string, args: readonly string[]) => {
-      if (args[0] === "version") return "1.3.1";
+      if (args[0] === "version") return "1.5.0";
       if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
       if (outcome === "uncertain") throw new PrimeProcessError(1, "interrupted", "fixture");
       return JSON.stringify({
@@ -76,6 +210,11 @@ test("retains unresolved write identities across partial reads, interruption and
   const t = toolFixture(f);
   const c = commandFixture(f);
   const streams = new PrimeProcessError(1, "fixture stderr", "bd fixture", "fixture stdout");
+  const createRefusal = new PrimeProcessError(
+    1,
+    readFileSync(new URL("./fixtures/bd-1.5.0-prefixed-migration-refusal.stderr", import.meta.url), "utf8"),
+    "bd create",
+  );
   let location: string | undefined = "/project";
   const stopped = new AbortController();
   const writer = invocation("s1", "build", stopped.signal);
@@ -83,7 +222,7 @@ test("retains unresolved write identities across partial reads, interruption and
   const writeStarted = Promise.withResolvers<void>();
   const finishWrite = Promise.withResolvers<string>();
   const bd = mock(async (_cwd: string, args: readonly string[]) => {
-    if (args[0] === "version") return "1.3.1";
+    if (args[0] === "version") return "1.5.0";
     if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
     if (args[0] === "hooks") return '{"hooks":[]}';
     if (args[0] === "comments" && args.at(-1) === "private interrupted comment") {
@@ -92,6 +231,7 @@ test("retains unresolved write identities across partial reads, interruption and
     }
     if (args[0] === "update" && args[3] === "fixture uncertain note") throw streams;
     if (args[0] === "update") return JSON.stringify([{ id: args[1], notes: args[3] }]);
+    if (args[0] === "create") throw createRefusal;
     if (args[0] === "remember")
       return JSON.stringify({
         key: "lesson-uncommitted",
@@ -155,7 +295,9 @@ test("retains unresolved write identities across partial reads, interruption and
     };
     const created = await t.tools.find((tool) => tool.name === "create")!.execute(createInput, otherWriter);
     expect(created.output).toMatchObject({ status: "uncertain", target: createInput });
-    expect(created.content).toContain("fixture stderr: fixture stdout");
+    expect(created.content).toContain("An operator must decide");
+    expect(created.content).not.toMatch(/auto-applying|migrate_consent|bd (?:migrate|dolt)/);
+    expect(bd.mock.calls.filter(([, args]) => args[0] === "create")).toHaveLength(1);
     const diagnostics = c.commands().get("oc-beads:diagnostics")!;
     const report = async () => {
       await diagnostics.execute(c.detailsInvocation);
@@ -298,7 +440,7 @@ test("routine and uncertain issue outcomes preserve cached prime and retain dist
     continuity: {
       realpath: async (p) => p,
       bd: async (_cwd, args) => {
-        if (args[0] === "version") return "1.3.1";
+        if (args[0] === "version") return "1.5.0";
         if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
         if (args[0] === "show") return JSON.stringify([{ id: args[1] }]);
         if (args[0] === "comments")

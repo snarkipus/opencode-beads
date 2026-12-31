@@ -640,6 +640,56 @@ export async function runContract(root: string): Promise<number> {
     await checkReopen(id);
   }
 
+  /** Capture the native blocked-claim refusal and verify rollback before trying the unblocked control. */
+  async function checkBlockedClaim(): Promise<void> {
+    const id = issueId(await attemptJson("create blocked issue", repo, ["create", "blocked claim fixture", "--json"]));
+    const blocker = issueId(await attemptJson("create claim blocker", repo, ["create", "claim blocker", "--json"]));
+    check(id && blocker, "blocked claim fixtures have issue IDs");
+    if (!id || !blocker) return;
+
+    await attempt("link claim blocker", repo, ["dep", "add", id, blocker, "--type", "blocks", "--json"]);
+    const show = ["show", id, "--json"];
+    const history = ["history", id, "--events", "--json"];
+    const before = await attempt("read issue before blocked claim", repo, show);
+    const eventsBefore = await attempt("read events before blocked claim", repo, history);
+    const claim = ["update", id, "--claim", "--json"];
+    try {
+      await bd(repo, claim);
+      check(false, "local blocker refuses claim");
+    } catch (error) {
+      const message = `cannot claim blocked issue: ${id} is blocked by [${blocker}] (use --force to override)`;
+      const [diagnostic, summary, ...extra] =
+        error instanceof PrimeProcessError ? error.stderr.trimEnd().split("\n") : [];
+      check(
+        error instanceof PrimeProcessError &&
+          error.exitCode === 1 &&
+          error.stdout === "" &&
+          diagnostic === message &&
+          extra.length === 0 &&
+          Bun.deepEquals(decodeJsonOrUndefined(summary), {
+            error: "1 of 1 issues failed to update",
+            failed: [{ id, error: message }],
+            schema_version: 1,
+          }),
+        "local blocker refuses claim with exit 1, empty stdout and the complete expected stderr",
+      );
+    }
+    const after = await attempt("read issue after blocked claim", repo, show);
+    const eventsAfter = await attempt("read events after blocked claim", repo, history);
+    check(before !== undefined && before === after, "blocked claim leaves the issue unchanged");
+    check(eventsBefore !== undefined && eventsBefore === eventsAfter, "blocked claim leaves issue events unchanged");
+
+    await attempt("close claim blocker", repo, ["close", blocker, "--json"]);
+    const claimed = issueRows(await attemptJson("claim after blocker closes", repo, claim));
+    check(
+      claimed.length === 1 &&
+        claimed[0]?.id === id &&
+        claimed[0].status === "in_progress" &&
+        claimed[0].assignee === actor,
+      "claim succeeds after the blocker closes",
+    );
+  }
+
   /**
    * Check native reopen receipts separately from recorded events and assignment.
    * @param id Full ID of the fixture assigned to fixture-owner.
@@ -942,6 +992,7 @@ export async function runContract(root: string): Promise<number> {
 
   const initialFullPrime = await observeWorkspacePrerequisites();
   await checkIssuesAndDependencies(initialFullPrime);
+  await checkBlockedClaim();
   await checkMemories();
   await checkSetupAndPrime();
 

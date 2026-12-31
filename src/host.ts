@@ -121,7 +121,7 @@ export async function setupBeads(ctx: HostContext, deps: HostDependencies = {}):
   if (!isSupportedOpenCodeVersion(hostVersion)) {
     try {
       warn(
-        `[opencode-beads] unsupported-host OpenCode ${hostVersion}; supported range is ${SUPPORTED_OPENCODE_RANGE}. No Beads agents or hooks were registered.`,
+        `[opencode-beads] unsupported-host OpenCode ${hostVersion}; supported version is ${SUPPORTED_OPENCODE_RANGE}. No Beads agents or hooks were registered.`,
       );
     } catch {
       // Host-version diagnostics never affect plugin loading.

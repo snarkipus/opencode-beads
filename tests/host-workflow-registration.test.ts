@@ -76,7 +76,7 @@ test("only live bare package prime requests guarded refresh while preserving nat
     expect(c.prompt.mock.calls.at(-1)![0].text).toBe("/oc-beads:prime\n \t\n ");
     expect(guard).toHaveBeenCalledTimes(3);
     const [notice] = await f.request("s1", "build");
-    expect(notice).toContain("Tell the user to upgrade bd before relying on Beads");
+    expect(notice).toContain("Back up with the current CLI first");
     expect(notice).not.toContain("EXTERNAL MARKER");
     expect(guard).toHaveBeenCalledTimes(4);
     expect(prime).toHaveBeenCalledTimes(3);
@@ -140,7 +140,7 @@ test("diagnostics identifies its loaded package and expands the captured report 
     const report = JSON.parse(snapshot.instructions.split("\nDetails: ")[1]!.split("\n")[0]!);
     const manifest = await Bun.file(new URL("../package.json", import.meta.url)).json();
     expect(report.plugin).toEqual({ name: manifest.name, version: manifest.version });
-    expect(report.host).toBe("2.3.0");
+    expect(report.host).toBe("2.7.0");
     expect(snapshot.instructions).toContain(`DATE: \`${report.capturedAt}\``);
     expect(snapshot.instructions).toContain(`VERSION: ${manifest.name} \`${manifest.version}\``);
     expect(snapshot.instructions).toContain("PATH: `not observed`");

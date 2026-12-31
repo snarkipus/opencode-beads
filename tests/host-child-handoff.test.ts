@@ -159,7 +159,7 @@ test("preserves parent/child checkpoint actors and partial handoff on fresh-sess
   const notes = [`Earlier attempt failed; rationale retained.`];
   const handoff = `Scope fixture-1; executor ${executorActor(child)}; full session ${child.sessionID}; tried alternative; result partial; validation unit pass/live unexecuted; because source only; reference task:fixture-1; candidate fixture-rev; blocker live gate; next authorized action parent review.`;
   const bd = mock(async (_cwd: string, args: readonly string[]) => {
-    if (args[0] === "version") return "1.3.1";
+    if (args[0] === "version") return "1.5.0";
     if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
     if (args[0] === "update") notes.push(String(args[args.indexOf("--append-notes") + 1]));
     return JSON.stringify([
@@ -256,7 +256,7 @@ test("a permission wait neither writes nor checkpoints during compaction; stop r
     get,
   });
   const bd = mock(async (_cwd: string, args: readonly string[]) => {
-    if (args[0] === "version") return "1.3.1";
+    if (args[0] === "version") return "1.5.0";
     if (args[0] === "context") return '{"beads_dir":"/project/.beads"}';
     throw new Error(`Unexpected bd operation while permission is withheld: ${args[0]}`);
   });

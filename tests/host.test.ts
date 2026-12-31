@@ -69,99 +69,42 @@ test("ordinary setup withholds privileged continuity registration", async () => 
   await cleanup();
 });
 
-test("host admission and diagnostics agree on unsupported versions", async () => {
-  for (const appVersion of [
-    "2.0.29",
-    "2.1.1",
-    "2.2.5",
-    "2.2.6",
-    "2.2.8",
-    "2.4.0",
-    "2.4.7",
-    "2.5.0-beta.1",
-    "2.5.1-rc.1",
-    "2.5.2",
-    "2.6.0",
-    "2.6.1-rc.1",
-    "2.6.2",
-    "2.6.3-rc.1",
-    "2.6.4-rc.1",
-    "2.6.5-rc.1",
-    "2.6.6-rc.1",
-    "2.6.7-rc.1",
-    "2.6.8",
-    "2.7.0-rc.1",
-    "2.7.1",
-    "2.4.6-beta.1",
-    "2.4.5-beta.1",
-    "2.4.4-beta.1",
-    "2.4.3-beta.1",
-    "3.0.0",
-    "2.3.0-beta.1",
-    "2.4.2-beta.1",
-    "2.3",
-    "unknown",
-  ]) {
+test.each(["2.3.8", "2.6.7", "2.6.7+build.1", "2.7.0-rc.1", "2.7.1", "v2.7.0", "unknown"])(
+  "host admission and diagnostics agree on refused version %s",
+  async (appVersion) => {
     const f = createHost({ appVersion });
     const warn = mock(() => {});
-
     const cleanup = await setupBeads(f.ctx, { warn });
 
+    expect([...f.hooks.keys()]).toEqual([]);
+    expect([...f.agents.keys()]).toEqual([]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`OpenCode ${appVersion}`));
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(
-        ">=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7 || 2.7.0",
-      ),
-    );
-    expect(f.agents.size).toBe(0);
-    expect(f.hooks.size).toBe(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("supported version is 2.7.0"));
     expect(renderHealthReport({ ...presentationFixture(), host: appVersion }, 2000)).toContain(
-      appVersion === "unknown" ? "| Host | — | not observed |" : `| Host | ❌ | OpenCode ${appVersion} unsupported |`,
+      appVersion === "unknown"
+        ? "| Host | — | not observed |"
+        : `| Host | ❌ | OpenCode ${appVersion} unsupported (requires 2.7.0) |`,
     );
     await cleanup();
-  }
-});
+  },
+);
 
-test.each([
-  "2.3.0",
-  "2.3.8",
-  "2.4.1",
-  "2.4.2",
-  "2.4.3",
-  "2.4.3+build.1",
-  "2.4.4",
-  "2.4.5",
-  "2.4.6",
-  "2.5.0",
-  "2.5.1",
-  "2.5.1+build.1",
-  "2.6.1",
-  "2.6.1+build.1",
-  "2.6.3",
-  "2.6.3+build.1",
-  "2.6.4",
-  "2.6.4+build.1",
-  "2.6.5",
-  "2.6.5+build.1",
-  "2.6.6",
-  "2.6.6+build.1",
-  "2.6.7",
-  "2.6.7+build.1",
-  "2.7.0",
-  "2.7.0+build.1",
-])("host admission and diagnostics agree on supported version %s", async (appVersion) => {
-  const f = createHost({ appVersion });
-  const cleanup = await setupBeads(f.ctx, {
-    runtime: { guard: async () => ({ kind: "ready" as const }), prime: async () => "PRIME" },
-  });
+test.each(["2.7.0", "2.7.0+build.1"])(
+  "host admission and diagnostics agree on supported version %s",
+  async (appVersion) => {
+    const f = createHost({ appVersion });
+    const cleanup = await setupBeads(f.ctx, {
+      runtime: { guard: async () => ({ kind: "ready" as const }), prime: async () => "PRIME" },
+    });
 
-  expect([...f.hooks.keys()]).toEqual(["context", "compaction"]);
-  expect([...f.agents.keys()]).toEqual(["beads-task-agent"]);
-  expect(renderHealthReport({ ...presentationFixture(), host: appVersion }, 2000)).toContain(
-    `| Host | ✅ | OpenCode ${appVersion} |`,
-  );
-  await cleanup();
-});
+    expect([...f.hooks.keys()]).toEqual(["context", "compaction"]);
+    expect([...f.agents.keys()]).toEqual(["beads-task-agent"]);
+    expect(renderHealthReport({ ...presentationFixture(), host: appVersion }, 2000)).toContain(
+      `| Host | ✅ | OpenCode ${appVersion} |`,
+    );
+    await cleanup();
+  },
+);
 
 test("registers the bounded task agent as a subagent and keeps Luna opt-in", async () => {
   const ready = { runtime: { guard: async () => ({ kind: "ready" as const }), prime: async () => "PRIME" } };

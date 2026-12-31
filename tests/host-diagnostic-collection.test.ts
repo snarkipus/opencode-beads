@@ -11,7 +11,7 @@ test("registered diagnostics distinguishes missing, held, failed, loading and un
   const f = createHost();
   const c = commandFixture(f);
   let time = 0;
-  let version = "1.3.1";
+  let version = "1.5.0";
   let probe: "missing" | "failed" | "ready" = "missing";
   const bd = mock(async (_directory: string, args: readonly string[]) => {
     if (args.join(" ") === "version") return `bd ${version}`;
@@ -45,7 +45,7 @@ test("registered diagnostics distinguishes missing, held, failed, loading and un
   time += 2;
   await f.request("s1", "build");
   expect((await report()).context).toBe("withheld");
-  version = "1.3.1";
+  version = "1.5.0";
   probe = "failed";
   time += 2;
   await f.request("s1", "build");
@@ -62,7 +62,7 @@ test("registered diagnostics distinguishes missing, held, failed, loading and un
   await pending;
   const observed = await report();
   expect(observed.context).toBe("ready");
-  expect(observed.guard).toEqual({ kind: "ready", version: "1.3.1", workspace: { path: "/unused-fixture/.beads" } });
+  expect(observed.guard).toEqual({ kind: "ready", version: "1.5.0", workspace: { path: "/unused-fixture/.beads" } });
   expect(observed.syncTarget).toEqual({
     state: "unknown",
     reason: "native backend was not reported",
@@ -187,7 +187,7 @@ test("unload prevents a pending native target listing from submitting a report",
     bd: async (_directory, args) => {
       switch (args.join(" ")) {
         case "version":
-          return "bd version 1.3.4";
+          return "bd version 1.5.1";
         case "context --json":
           return '{"beads_dir":"/fixture/.beads","backend":"dolt","dolt_mode":"embedded"}';
         case "hooks list --json":
@@ -216,7 +216,7 @@ test("unload prevents a pending native target listing from submitting a report",
 test("diagnostics reports preceding context version and request instruction counts", async () => {
   const f = createHost();
   const c = commandFixture(f);
-  let version = "1.3.1";
+  let version = "1.5.0";
   const bd = mock(async (_directory: string, args: readonly string[]) => {
     if (args[0] === "version") return `bd version ${version}`;
     if (args[0] === "context") return JSON.stringify({ beads_dir: "/unused/.beads", cwd_repo_root: "/project" });
@@ -226,11 +226,11 @@ test("diagnostics reports preceding context version and request instruction coun
   const cleanup = await setupBeads(f.ctx, { bd, runPrime: async () => "prime body", warn: () => {} });
   try {
     await f.request("s1", "build");
-    version = "1.3.4";
+    version = "1.5.1";
     await c.commands().get("oc-beads:diagnostics")!.execute(c.detailsInvocation);
     const metadata = c.prompt.mock.calls.at(-1)![0].metadata as { ocBeadsWorkflow: { instructions: string } };
-    expect(metadata.ocBeadsWorkflow.instructions).toContain("1.3.1");
-    expect(metadata.ocBeadsWorkflow.instructions).toContain("1.3.4");
+    expect(metadata.ocBeadsWorkflow.instructions).toContain("1.5.0");
+    expect(metadata.ocBeadsWorkflow.instructions).toContain("1.5.1");
     expect(metadata.ocBeadsWorkflow.instructions).toContain("requestInstructions");
   } finally {
     await cleanup();
@@ -275,7 +275,7 @@ test("registered diagnostics handles exact selectors locally and replays capture
   const bd = mock(async (_directory: string, args: readonly string[]) => {
     switch (args.join(" ")) {
       case "version":
-        return "bd version 1.3.4";
+        return "bd version 1.5.1";
       case "context --json":
         return '{"beads_dir":"/fixture/.beads","backend":"dolt","dolt_mode":"server","server_port":3307}';
       case "hooks list --json":

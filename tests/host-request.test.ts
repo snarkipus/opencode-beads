@@ -9,6 +9,24 @@ import { executorActor } from "../src/continuity";
 import { BEADS_COMPACTION_GUIDANCE, primeFailureNotice } from "../src/guidance";
 import { type ContextEvent, createHost, toolFixture, sessionInfo } from "./host-fixture";
 
+test("registered context uses only version for Beads 1.4.2", async () => {
+  const f = createHost();
+  const bd = mock(async (_cwd: string, args: readonly string[]) =>
+    args[0] === "version" ? "bd version 1.4.2" : '{"beads_dir":"/project/.beads"}',
+  );
+  const runPrime = mock(async () => "FULL PRIME");
+  const cleanup = await setupBeads(f.ctx, { bd, runPrime, warn: () => {} });
+  try {
+    const [notice] = await f.request("s1", "build");
+    expect(bd.mock.calls.map(([, args]) => args)).toEqual([["version"]]);
+    expect(runPrime).not.toHaveBeenCalled();
+    expect(notice).toMatch(/1\.4\.2.*1\.5\.0.*back up.*operator.*\/releases\/tag\/v1\.5\.0/is);
+    expect(notice).toContain("@snarkipus/opencode-beads@2.8.4");
+  } finally {
+    await cleanup();
+  }
+});
+
 test("reuses prime across ordinary activity, isolates fork/move/audience and preserves interruption guidance", async () => {
   const f = createHost();
   let directory = "/project";
@@ -338,7 +356,7 @@ test("native full prime ignores CLI witnesses and retired autoMigrate values", a
       else await writeFile(markerPath, marker);
       for (const autoMigrate of [undefined, false, true]) {
         const bd = mock(async (_cwd: string, args: readonly string[]) =>
-          args[0] === "version" ? "bd version 1.3.4" : JSON.stringify({ beads_dir: directory }),
+          args[0] === "version" ? "bd version 1.5.0" : JSON.stringify({ beads_dir: directory }),
         );
         const text = "WORKFLOW\n## Persistent Memories\nNative selected memory\nNative partial-availability notice";
         const runPrime = mock(async () => text);

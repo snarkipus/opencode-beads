@@ -17,18 +17,18 @@ The plugin follows upstream Beads conventions for claims, dependencies, and chec
 
 ## Supported versions
 
-The supported ranges and install pin below apply to plugin 2.8.4.
+The table shows compatibility for the development candidate. The installation example pins published plugin 2.8.4.
 
 | Component | Supported | Evidence |
 | --- | --- | --- |
-| OpenCode | `>=2.3.0 <2.4`, `2.4.1`, `2.4.2`, `2.4.3`, `2.4.4`, `2.4.5`, `2.4.6`, `2.5.0`, `2.5.1`, `2.6.1`, `2.6.3`, `2.6.4`, `2.6.5`, `2.6.6`, `2.6.7`, or `2.7.0` | [Compatibility evidence](docs/compatibility-evidence.md) |
-| `bd` CLI | 1.3.1 through 1.x | [1.4.2 CLI contract baseline](docs/compatibility-evidence.md#beads-142-cli-qualification) |
+| OpenCode | `2.7.0` | [Compatibility evidence](docs/compatibility-evidence.md#development-candidate-host-admission) |
+| `bd` CLI | 1.5.0 or later | [1.5.0 CLI contract baseline](docs/compatibility-evidence.md#beads-150-cli-contract) |
 
 The [daily upstream workflow](https://github.com/snarkipus/opencode-beads/actions/workflows/beads-contract.yml) checks the latest stable Beads CLI contract plus tests, typecheck, and packaged fixture smoke against newest stable OpenCode's exact published SDK. New releases are flagged for human review even if checks pass. Live-host qualification is separate; see [compatibility evidence](docs/compatibility-evidence.md) and [Compatibility](docs/user-guide.md#compatibility).
 
 ## Installation
 
-For existing Beads stores, back up with the current CLI before upgrading it. Moving from 1.3.x to 1.4.0 through 1.4.2 requires operator consent for a one-way schema migration. See [native store behavior](docs/user-guide.md#native-beads-store-behavior).
+Back up existing Beads stores with the current CLI before upgrading. The operator decides how to proceed if Beads refuses a store pending migration. To stay on Beads 1.3.1 or later, pin plugin 2.8.4 with an OpenCode host supported by that release. See [native store behavior](docs/user-guide.md#native-beads-store-behavior) and the [upstream upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
 
 1. Install the [`bd` CLI](https://github.com/gastownhall/beads/blob/main/docs/getting-started/installation.md) and confirm its version with `bd version`. For a project without a Beads workspace, initialize it:
 

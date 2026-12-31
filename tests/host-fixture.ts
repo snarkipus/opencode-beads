@@ -154,7 +154,7 @@ export function createHost(
     return { dispose: async () => {} };
   };
   const ctx: HostContext = {
-    app: { name: "OpenCode", version: options.appVersion ?? "2.3.0", channel: "stable" },
+    app: { name: "OpenCode", version: options.appVersion ?? "2.7.0", channel: "stable" },
     location: { directory } as HostContext["location"],
     options: options.pluginOptions ?? {},
     event: { subscribe: events.subscribe },

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import Ajv from "ajv";
 import { describe, expect, mock, spyOn, test } from "bun:test";
 import type { ToolContext } from "@opencode/plugin/promise/tool";
@@ -37,7 +38,7 @@ function expectSchema(schema: unknown, value: unknown, valid = true) {
 
 function fixture(realpath: ContinuityDependencies["realpath"] = async (path) => path) {
   let directory = "/project";
-  const version = mock(async () => "bd version 1.3.1");
+  const version = mock(async () => "bd version 1.5.0");
   let workspace = '{"beads_dir":"/project/.beads","backend":"dolt","dolt_mode":"embedded","database":"beads"}';
   const probe = mock(async () => workspace);
   const reply = mock(async (_args: readonly string[]) => "{}");
@@ -112,18 +113,15 @@ const comment = { id: "task-1", text: "  'handoff'  " };
 const commentID = "008e6f05-56cb-5787-9dfb-bba8e0b225d5";
 const commentReply = { id: commentID, issue_id: comment.id, author: actor, text: comment.text };
 const threadInput = { id: row.id };
+// Stderr captured from a 1.5.0 show against a disposable 1.4.2 store. Exit 1, empty stdout.
 const migrationRefusal = new PrimeProcessError(
   1,
-  JSON.stringify(
-    {
-      error: "private stderr: schema migration required",
-      hint: "private hint",
-      migrate_consent: { current_version: 66, human_decision_required: true, required_version: 74 },
-      schema_version: 1,
-    },
-    null,
-    2,
-  ),
+  readFileSync(new URL("./fixtures/bd-1.5.0-migration-refusal.json", import.meta.url), "utf8"),
+  "bd show",
+);
+const prefixedMigrationRefusal = new PrimeProcessError(
+  1,
+  readFileSync(new URL("./fixtures/bd-1.5.0-prefixed-migration-refusal.stderr", import.meta.url), "utf8"),
   "bd show",
 );
 const submission = {
@@ -859,7 +857,7 @@ describe("continuity spawn decisions", () => {
       const f = fixture();
       const readText = mock(async () => marker);
       Object.assign(f.dependencies, { readText });
-      f.version.mockResolvedValue("1.3.4");
+      f.version.mockResolvedValue("1.5.0");
       f.output(JSON.stringify([{ id: "task-1", notes: "progress" }]));
       expect((await f.execute("note", { id: "task-1", text: "progress" })).output.status).toBe("acknowledged");
       expect(readText).not.toHaveBeenCalled();
@@ -871,11 +869,11 @@ describe("continuity spawn decisions", () => {
   test("preserves minimum checks before and after shell approval", async () => {
     for (const afterApproval of [false, true]) {
       const f = fixture();
-      f.version.mockResolvedValue(afterApproval ? "1.3.4" : "1.3.0");
+      f.version.mockResolvedValue(afterApproval ? "1.5.0" : "1.3.0");
       f.permission.mockImplementation(async () => {
         f.version.mockResolvedValue("1.3.0");
       });
-      await expect(f.execute("get", { ids: ["task-1"] })).rejects.toThrow("unsupported");
+      await expect(f.execute("get", { ids: ["task-1"] })).rejects.toThrow("Installed bd 1.3.0 is unsupported");
       expect(f.permission).toHaveBeenCalledTimes(afterApproval ? 1 : 0);
       expect(f.spawns()).toHaveLength(0);
     }
@@ -1038,31 +1036,31 @@ describe("reasoned reopen", () => {
     expect(f.acknowledged).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ["timeout", new PrimeTimeoutError(1, "bd show"), /timed out/i, /timed out/i],
-    ["migration refusal", migrationRefusal, /schema migration/i, /operator decision.*schema migration/i],
-  ] as const)("reports %s in get and guarded reopen", async (_label, evidence, getCause, preflightCause) => {
-    const f = fixture();
-    f.reply.mockRejectedValue(evidence);
-    const { output: read } = await f.execute("get", { ids: [row.id] });
-    expect(read).toMatchObject({ status: "failed", detail: expect.stringMatching(getCause) });
-    f.acknowledged.mockClear();
+  test.each([["timeout", new PrimeTimeoutError(1, "bd show"), /timed out/i, /timed out/i]] as const)(
+    "reports %s in get and guarded reopen",
+    async (_label, evidence, getCause, preflightCause) => {
+      const f = fixture();
+      f.reply.mockRejectedValue(evidence);
+      const { output: read } = await f.execute("get", { ids: [row.id] });
+      expect(read).toMatchObject({ status: "failed", detail: expect.stringMatching(getCause) });
+      f.acknowledged.mockClear();
 
-    const { output, content } = await f.execute("reopen", reopen);
-    expect(output).toEqual({
-      operation: "reopen",
-      target: row.id,
-      actor,
-      status: "failed",
-      detail: expect.stringMatching(preflightCause),
-    });
-    expect(content).not.toMatch(/private|migrate_consent|human_decision_required|exact requested ID/i);
-    expect(f.spawns().map(([, args]) => args)).toEqual([
-      ["show", row.id, "--json", "--sandbox"],
-      ["show", row.id, "--json", "--sandbox"],
-    ]);
-    expect(f.acknowledged).not.toHaveBeenCalled();
-  });
+      const { output, content } = await f.execute("reopen", reopen);
+      expect(output).toEqual({
+        operation: "reopen",
+        target: row.id,
+        actor,
+        status: "failed",
+        detail: expect.stringMatching(preflightCause),
+      });
+      expect(content).not.toMatch(/private|migrate_consent|human_decision_required|exact requested ID/i);
+      expect(f.spawns().map(([, args]) => args)).toEqual([
+        ["show", row.id, "--json", "--sandbox"],
+        ["show", row.id, "--json", "--sandbox"],
+      ]);
+      expect(f.acknowledged).not.toHaveBeenCalled();
+    },
+  );
 
   test.each(["Stop", "moved", "guard held", "executor changed"] as const)(
     "rechecks %s between show and reopen without recording a started write",
@@ -1185,7 +1183,6 @@ describe("continuity outcome evidence", () => {
   test.each([
     ["malformed JSON", `[{"notes":"private truncated text`, /usable discussion/i],
     ["timeout", new PrimeTimeoutError(1, "private command diagnostic"), /timed out/i],
-    ["migration refusal", migrationRefusal, /operator decision.*schema migration/i],
     [
       "other nonzero exit",
       new PrimeProcessError(1, "private stderr: schema migration required", "bd show", "private stdout"),
@@ -1205,6 +1202,59 @@ describe("continuity outcome evidence", () => {
     expect(JSON.stringify(result)).not.toMatch(/private|migrate_consent|human_decision_required|v66|v74/i);
     expect(f.acknowledged.mock.calls).toEqual([["session-1", result.output]]);
     expect(f.spawns().map(([, args]) => args)).toEqual([["show", row.id, "--include-comments", "--json", "--sandbox"]]);
+  });
+
+  for (const [form, refusal] of [
+    ["plain", migrationRefusal],
+    ["prefixed", prefixedMigrationRefusal],
+  ] as const) {
+    test.each([
+      ["get", { ids: [row.id, "task-unread"] }, "failed", ["show", row.id, "--json", "--sandbox"]],
+      ["thread", threadInput, "failed", ["show", row.id, "--include-comments", "--json", "--sandbox"]],
+      ["claim", { id: row.id }, "failed", ["show", row.id, "--json", "--sandbox"]],
+      ["reopen", reopen, "failed", ["show", row.id, "--json", "--sandbox"]],
+      ["create", { title: "New task", type: "task", priority: 2 }, "uncertain", null],
+    ] as const)(`handles the ${form} migration refusal in %s`, async (operation, input, status, args) => {
+      const f = fixture();
+      f.reply.mockRejectedValue(refusal);
+      const { output, content } = await f.execute(operation, input);
+      expect(output.status).toBe(status);
+      expect(content).not.toMatch(
+        /auto-applying|smart gate|migrate_consent|human_decision_required|v74|bd (?:migrate|dolt|sync)|--force/,
+      );
+      expect(output.detail).toMatch(
+        /stop.*operator must decide.*back up first with the older bd version that last worked with this store.*\/releases\/tag\/v1\.5\.0/i,
+      );
+      expect(f.spawns()).toHaveLength(1);
+      if (args) expect(f.spawns()[0]?.[1]).toEqual(args);
+      if (operation === "get") {
+        expect(output.detail).toContain("Unread: task-unread");
+        expect(output.detail).not.toContain("missing");
+      }
+      if (operation === "claim" || operation === "reopen") expect(f.acknowledged).not.toHaveBeenCalled();
+      if (operation === "create") {
+        expect(f.spawns()[0]?.[1][0]).toBe("create");
+        expect(output.detail).toMatch(/check durable state before considering another write/i);
+        expect(f.acknowledged.mock.calls).toEqual([["session-1", output]]);
+      }
+    });
+  }
+
+  test.each([
+    new PrimeProcessError(1, "schema migration mentions migrate_consent without a structured field", "bd show"),
+    new PrimeProcessError(1, "ordinary error", "bd show", migrationRefusal.stderr),
+  ])("continues a batch when stderr has no structured migration field", async (error) => {
+    const f = fixture();
+    f.reply.mockRejectedValueOnce(error).mockResolvedValueOnce(JSON.stringify([row]));
+    const { output, content } = await f.execute("get", { ids: ["task-other", row.id] });
+    expect(output).toMatchObject({
+      status: "acknowledged",
+      issues: { [row.id]: row },
+      failed: [{ id: "task-other", detail: expect.stringContaining(error.stderr) }],
+      complete: false,
+    });
+    expect(content).not.toContain("An operator must decide");
+    expect(f.spawns().map(([, args]) => args[1])).toEqual(["task-other", row.id]);
   });
 
   test("Stop propagates during a thread read without returning or recording the reply", async () => {
