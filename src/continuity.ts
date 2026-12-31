@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, parse, relative, sep } from "node:path";
 import { FIND_ISSUE_TYPES, inputs, outputFor, type JS } from "./continuity-schemas";
-import { checkBeadsStore, createGuardRuntime } from "./guard";
+import { BEADS_UPGRADE_NOTES, checkBeadsStore, createGuardRuntime, unsupportedBeadsVersionMessage } from "./guard";
 import { PrimeLaunchError, PrimeProcessError, PrimeTimeoutError, runBd } from "./prime";
 
 /** Host location and session authority used to verify the invocation before spawning Beads. */
@@ -851,82 +851,86 @@ function isExpectedCliFailure(error: unknown): error is PrimeProcessError | Prim
 }
 
 /**
- * Recognize the native schema migration consent refusal from its structured diagnostic.
+ * Recognize a native migration refusal, allowing surrounding diagnostic lines on stderr.
  * @param error - Unsuccessful CLI invocation whose stderr may carry the consent response.
+ * @throws An unexpected JSON parser fault.
  */
-function requiresMigrationDecision(error: PrimeProcessError): boolean {
-  try {
-    const reply = parseCliJson(error.stderr);
-    return record(reply) && record(reply.migrate_consent) && reply.migrate_consent.human_decision_required === true;
-  } catch (parseError) {
-    if (!(parseError instanceof CliReplyError)) throw parseError;
-    return false;
+function requiresMigrationDecision(error: unknown): boolean {
+  if (!(error instanceof PrimeProcessError)) return false;
+  // Native JSON starts on its own line, even when a notice precedes it.
+  for (const [candidate] of error.stderr.matchAll(/^\{(?:[^\r\n]*\}|[ \t]*\r?\n[\s\S]*?^\})[ \t]*\r?$/gm)) {
+    let reply: unknown;
+    try {
+      reply = parseCliJson(candidate);
+    } catch (parseError) {
+      if (!(parseError instanceof CliReplyError)) throw parseError;
+      continue;
+    }
+    if (record(reply) && record(reply.migrate_consent) && reply.migrate_consent.human_decision_required === true)
+      return true;
   }
+  return false;
 }
 
+const MIGRATION_HANDOFF = `Beads refused store access. Stop. An operator must decide about migration. Back up first with the older bd version that last worked with this store. Upstream notes: ${BEADS_UPGRADE_NOTES}.`;
+
 /**
- * Describe actionable read failures without exposing CLI streams or parser diagnostics.
+ * Describe read timeouts without exposing command text.
  * @param error - Rejection from the runner or reply decoder.
  * @param source - Private read that failed.
- * @returns A fixed diagnostic for a timeout or migration refusal, otherwise undefined.
+ * @returns A fixed diagnostic for a timeout, otherwise undefined.
  */
-function privateReadFailureDetail(error: unknown, source: "preflight" | "thread"): string | undefined {
+function readTimeoutDetail(error: unknown, source: "preflight" | "thread"): string | undefined {
   if (error instanceof PrimeTimeoutError)
     return source === "preflight"
       ? "Issue preflight timed out while reading the requested issue."
       : "The Beads CLI timed out while reading the discussion.";
-  if (error instanceof PrimeProcessError && requiresMigrationDecision(error)) {
-    const subject = source === "preflight" ? "Issue preflight" : "Discussion lookup";
-    return `${subject} requires an operator decision on Beads schema migration. Ask the operator whether to migrate or use a Beads version compatible with the current schema.`;
-  }
 }
 
 /**
- * Recognize only the observed single-target JSON conflict; other write failures remain uncertain.
+ * Recognize native single-target claim refusals with evidence that the claim did not land.
  *
- * @param error - CLI failure that may carry the conflict diagnostic.
+ * @param error - CLI failure that may carry a native refusal.
  * @param id - Requested issue ID the diagnostic must match.
  */
-function claimConflict(error: unknown, id: unknown): boolean {
-  if (!(error instanceof PrimeProcessError) || error.exitCode !== 1 || error.stdout.trim()) return false;
-  const line = error.stderr.trim().split("\n").at(-1)!;
+function claimRefusal(error: unknown, id: unknown): "already-assigned" | "blocked" | undefined {
+  if (typeof id !== "string" || !(error instanceof PrimeProcessError) || error.exitCode !== 1 || error.stdout.trim())
+    return;
+  const stderr = error.stderr.replaceAll("\r\n", "\n");
+  const line = stderr.trim().split("\n").at(-1)!;
   let data: unknown;
   try {
     data = parseCliJson(line);
   } catch (parseError) {
     if (!(parseError instanceof CliReplyError)) throw parseError;
-    return false;
+    return;
   }
-  return (
-    record(data) &&
-    data.schema_version === 1 &&
-    data.error === "1 of 1 issues failed to update" &&
-    Array.isArray(data.failed) &&
-    data.failed.length === 1 &&
-    record(data.failed[0]) &&
-    data.failed[0].id === id &&
-    typeof data.failed[0].error === "string" &&
-    data.failed[0].error.startsWith("updating issue: issue already claimed: already assigned to ")
-  );
-}
+  if (
+    !record(data) ||
+    data.schema_version !== 1 ||
+    data.error !== "1 of 1 issues failed to update" ||
+    !Array.isArray(data.failed) ||
+    data.failed.length !== 1
+  )
+    return;
+  const failure: unknown = data.failed[0];
+  if (!record(failure) || failure.id !== id || typeof failure.error !== "string") return;
+  if (failure.error.startsWith("updating issue: issue already claimed: already assigned to "))
+    return "already-assigned";
 
-/**
- * A failed write is uncertain unless Beads confirms that the requested claim did not land.
- *
- * @param operation - Requested operation; only a claim can report a claim conflict.
- * @param write - Whether the operation can change durable state.
- * @param error - Rejected invocation or decoder error.
- * @param id - Requested issue ID, if any.
- */
-function failureStatus(
-  operation: Operation,
-  write: boolean,
-  error: unknown,
-  id: unknown,
-): "failed" | "not-claimed" | "uncertain" {
-  if (!write) return "failed";
-  if (operation === "claim" && claimConflict(error, id)) return "not-claimed";
-  return "uncertain";
+  // The captured local refusal repeats the exact diagnostic above the JSON summary.
+  const localBlocker =
+    /^cannot claim blocked issue: (\S+) is blocked by \[[a-zA-Z0-9][a-zA-Z0-9._-]*(?: [a-zA-Z0-9][a-zA-Z0-9._-]*)*\] \(use --force to override\)$/.exec(
+      failure.error,
+    );
+  if (
+    localBlocker?.[1] === id &&
+    error.stdout === "" &&
+    Object.keys(data).length === 3 &&
+    Object.keys(failure).length === 2 &&
+    stderr === `${failure.error}\n${line}\n`
+  )
+    return "blocked";
 }
 
 /**
@@ -1032,6 +1036,8 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
           const guard = await checkBeadsStore(directory, runtime);
           // Cancellation takes precedence over a store hold.
           signal.throwIfAborted();
+          if (guard.kind === "unsupported")
+            throw new Error(`Beads store held. ${unsupportedBeadsVersionMessage(guard.installed)}`);
           if (guard.kind !== "ready") throw new Error(`Beads store held: ${guard.kind}`);
         }
 
@@ -1052,7 +1058,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         await assertGuard();
         await assertPermission("shell", commands.map(shellResource));
         /**
-         * Classify CLI failures, redacting payloads for discussion and status transitions.
+         * Classify CLI failures, redacting migration refusals, discussions and status transitions.
          * A recall exit of 1 can still establish that the requested key is missing.
          *
          * @param error - Expected invocation or reply failure.
@@ -1060,15 +1066,41 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
         function commandFailure(
           error: PrimeProcessError | PrimeTimeoutError | CliReplyError,
         ): Partial<ContinuityResult> {
+          if (requiresMigrationDecision(error)) {
+            if (!write) return { status: "failed", detail: MIGRATION_HANDOFF };
+            const readback = transition ? uncertainty : "Check durable state before considering another write.";
+            return { status: "uncertain", detail: `${MIGRATION_HANDOFF} ${readback}` };
+          }
           // Either stream or a JSON parser diagnostic may contain issue fields and comment text.
           if (operation === "thread")
             return {
               status: "failed",
-              detail: privateReadFailureDetail(error, "thread") ?? "The Beads CLI did not return a usable discussion",
+              detail: readTimeoutDetail(error, "thread") ?? "The Beads CLI did not return a usable discussion",
             };
           if (transition) return { status: "uncertain", detail: uncertainty };
+          if (operation === "claim") {
+            const refusal = claimRefusal(error, data.id);
+            if (refusal === "blocked") {
+              return { status: "not-claimed", detail: "Beads refused the claim because the issue is blocked." };
+            }
+            const detail = failureDetail(error);
+            // Keep diagnostics that do not carry Beads' override advice.
+            const overrideAdvice = /\b(?:force|override)\b|(?:^|\s)-f(?:\s|$)/i.test(detail);
+            if (refusal === "already-assigned") {
+              return {
+                status: "not-claimed",
+                detail: overrideAdvice ? "Beads refused the claim because the issue is already assigned." : detail,
+              };
+            }
+            return {
+              status: "uncertain",
+              detail: overrideAdvice
+                ? "Beads did not confirm the claim. Inspect current issue state before considering another write."
+                : detail,
+            };
+          }
           const failure = {
-            status: failureStatus(operation, write, error, data.id),
+            status: write ? ("uncertain" as const) : ("failed" as const),
             detail: failureDetail(error),
           };
           if (operation !== "recall" || !(error instanceof PrimeProcessError) || error.exitCode !== 1) return failure;
@@ -1086,7 +1118,7 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
          * Run one command and interpret its reply, including evidenced CLI failures.
          * @param args Approved arguments for this child.
          * @param item Validated request, with one issue ID for a batch read.
-         * @returns The interpreted reply or a diagnostic for a failed batch item.
+         * @returns The interpreted reply, a diagnostic for a failed batch item, or a refusal that stops the batch.
          * @throws Unexpected faults from the runner, decoder, or failure classifier.
          */
         async function runCommand(args: readonly string[], item: Data) {
@@ -1094,7 +1126,10 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             return { reply: definition.normalize(item, await bd(directory, args, options), actor) };
           } catch (error) {
             if (!isExpectedCliFailure(error)) throw error;
-            if (operation === "get") return { readFailure: failureDetail(error) };
+            if (operation === "get") {
+              if (requiresMigrationDecision(error)) return { storeRefused: true as const };
+              return { readFailure: failureDetail(error) };
+            }
             return { reply: commandFailure(error) };
           }
         }
@@ -1120,7 +1155,8 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             return "Reopen requires the requested issue to be closed. The preflight did not establish a closed state.";
           } catch (error) {
             signal.throwIfAborted();
-            const detail = privateReadFailureDetail(error, "preflight");
+            if (requiresMigrationDecision(error)) return MIGRATION_HANDOFF;
+            const detail = readTimeoutDetail(error, "preflight");
             if (detail !== undefined) return detail;
             if (error instanceof CliReplyError) return "Issue preflight did not return one usable issue.";
             if (error instanceof PrimeProcessError)
@@ -1131,8 +1167,9 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
 
         const issues: Record<string, Record<string, unknown>> = {};
         const failed: Array<{ id: string; detail: string }> = [];
+        let getRefusal: string | undefined;
         let result: ContinuityResult = { ...base, status: "failed", detail: "No CLI result" };
-        for (const args of commands) {
+        for (const [index, args] of commands.entries()) {
           // Approval never freezes authority. Recheck before EVERY child process, including get.
           signal.throwIfAborted();
           await assertGuard();
@@ -1146,11 +1183,19 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             const detail =
               operation === "addDependency" ? `${args[1] === data.id ? "id" : "dependsOn"}: ${failure}` : failure;
             const output: ContinuityResult = { ...base, status: "failed", detail };
+            if (!write) notify(output);
             return { output, content: JSON.stringify(output) };
           }
           const item = operation === "get" ? { id: args[1] } : data;
           try {
             const outcome = await runCommand(args, item);
+            if (outcome.storeRefused) {
+              signal.throwIfAborted();
+              const unread = commands.slice(index + 1).map((command) => command[1]);
+              getRefusal = `${args[1]}: ${MIGRATION_HANDOFF}`;
+              if (unread.length) getRefusal += ` Unread: ${unread.join(", ")}.`;
+              break;
+            }
             if (outcome.readFailure !== undefined) failed.push({ id: String(item.id), detail: outcome.readFailure });
             else if (operation === "get") issues[String(item.id)] = outcome.reply.issue!;
             else result = { ...base, ...outcome.reply } as ContinuityResult;
@@ -1170,7 +1215,8 @@ export function createContinuityTools(host: ContinuityHost, deps: ContinuityDepe
             signal.throwIfAborted();
           }
         }
-        if (operation === "get")
+        if (getRefusal) result = { ...base, status: "failed", detail: getRefusal };
+        else if (operation === "get")
           result = Object.keys(issues).length
             ? { ...base, status: "acknowledged", issues, failed, complete: failed.length === 0 }
             : { ...base, status: "failed", detail: failed.map((f) => `${f.id}: ${f.detail}`).join("; ") };

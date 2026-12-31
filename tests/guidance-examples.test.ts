@@ -15,6 +15,22 @@ function selectedSupportingFiles() {
 }
 
 describe("packaged guidance shell examples", () => {
+  test("links blocked-claim recovery and separately authorized lease renewal in both guides", () => {
+    const skill = readFileSync(skillPath, "utf8");
+    const codeMode = readFileSync(resolve(repositoryRoot, "assets/oc-beads/resources/CODE_MODE.md"), "utf8");
+    expect(skill).toContain("resources/CODE_MODE.md");
+    expect(codeMode).toContain("../SKILL.md#work-within-the-assigned-scope");
+    expect(skill).toContain("bd heartbeat '<id>' --actor='<executor-actor>' --sandbox --json");
+    for (const guidance of [skill, codeMode]) {
+      const text = guidance.replace(/\s+/g, " ");
+      expect(text).toContain("blocked, report the refusal and stop dependent work");
+      expect(text).toContain("Inspect blockers only with separate permission");
+      expect(text).toContain("separately authorized direct shell");
+      expect(text).toMatch(/renewal is unavailable, disclose that limitation/i);
+      expect(text).toContain("stop further writes and verify the current assignee and status before continuing");
+    }
+  });
+
   test("keeps copyable placeholders quoted and executor actors neutral", () => {
     const files = [skillPath, ...selectedSupportingFiles().map(({ target }) => resolve(repositoryRoot, target))];
     const guidance = files.map((file) => readFileSync(file, "utf8")).join("\n");

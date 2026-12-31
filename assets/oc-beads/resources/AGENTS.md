@@ -18,7 +18,7 @@ known provenance corrections in append-style notes.
 ## Specialized agent/role beads are optional
 
 The upstream resource describes a richer agent state machine and named slots.
-In the inspected Beads 1.3.1 CLI, `bd agent --help` and `bd slot --help` both
+In Beads 1.5.0, `bd agent --help` and `bd slot --help` both
 return unknown-command errors. The installed CLI does support ordinary issue
 assignment, atomic task claims, and `bd heartbeat` for a claimed issue lease.
 Those are useful executor conventions, not a one-to-one implementation of

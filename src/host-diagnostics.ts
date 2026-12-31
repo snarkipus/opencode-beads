@@ -175,11 +175,9 @@ export function createDiagnosticsCapture(
       };
     }
 
-    // Hook listing depends on the confirmed location, not on a successful store probe.
-    const hooks =
-      locationKnown && !signal.aborted
-        ? await collectHooks(directory, diagnosticBd)
-        : "withheld: session location unconfirmed";
+    let hooks: DiagnosticsSnapshot["hooks"] = "withheld: session location unconfirmed";
+    if (guard.kind === "unsupported") hooks = "withheld: bd CLI is below the supported minimum";
+    else if (locationKnown && !signal.aborted) hooks = await collectHooks(directory, diagnosticBd);
     const syncTarget =
       guard.kind === "ready" && guard.workspace && !signal.aborted
         ? await collectSyncTarget(directory, guard.workspace, diagnosticBd)

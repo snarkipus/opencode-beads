@@ -18,10 +18,12 @@ import tarfile
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
-CASES = ("registration", "read", "deny", "stop", "replay", "handoff")
+DEFAULT_CASES = ("registration", "read", "deny", "stop", "replay", "handoff")
+CASES = (*DEFAULT_CASES, "composition", "blocked-claim")
 
 
 class Blocked(Exception):
@@ -124,8 +126,26 @@ def digest(path):
         return file_digest(f, "sha256").hexdigest()
 
 
+def get_search_result(found):
+    """Recognize a native tool search page that lists the typed get operation."""
+    if not isinstance(found, dict) or found.keys() != {"items", "remaining", "next"}:
+        return False
+    items, remaining, next_page = found["items"], found["remaining"], found["next"]
+    if not isinstance(items, list) or type(remaining) is not int or remaining < 0:
+        return False
+    if remaining == 0:
+        if next_page is not None:
+            return False
+    elif (not isinstance(next_page, dict) or next_page.keys() != {"offset"}
+          or type(next_page["offset"]) is not int or next_page["offset"] < 0):
+        return False
+    return all(isinstance(item, dict) and item.keys() == {"path", "description", "signature"} and
+               all(isinstance(value, str) for value in item.values()) for item in items) and any(
+        item["path"] == "tools.beads.get" for item in items)
+
+
 def read_result(text):
-    """Decode the native execute text: return value, log, or both agreeing."""
+    """Decode native execute text, including a search-and-read return that agrees with its log."""
     def reject_constant(value):
         raise ValueError(f"Invalid JSON constant: {value}")
 
@@ -139,6 +159,10 @@ def read_result(text):
         return decode(text.removeprefix("Logs:\n"))
     returned, framing, logged = text.partition("\n\nLogs:\n")
     result = decode(returned)
+    if result.keys() & {"found", "result"}:
+        if not framing or result.keys() != {"found", "result"} or not get_search_result(result["found"]):
+            raise ValueError("Invalid native search-and-read return framing")
+        result = result["result"]
     if framing and decode(logged) != result:
         raise ValueError("Native execute return and log disagree")
     return result
@@ -161,6 +185,177 @@ def verify_diagnostics_snapshot(messages, expected):
     return instructions
 
 
+BEADS_READS = {"beads_find", "beads_get", "beads_edges", "beads_thread", "beads_memories", "beads_recall"}
+
+
+def native_catalog_row(row):
+    """Recognize only the built-in 2.7.0 search over registered tool definitions."""
+    if set(row) != {"tool", "status", "input"} or (row["tool"], row["status"]) != ("search", "completed"):
+        return False
+    args = row["input"]
+    if not isinstance(args, dict) or args.keys() - {"query", "namespace", "limit", "offset"}:
+        return False
+    return (all(isinstance(args.get(key, ""), str) for key in ("query", "namespace"))
+            and type(args.get("limit", 1)) is int and args.get("limit", 1) >= 1
+            and type(args.get("offset", 0)) is int and args.get("offset", 0) >= 0)
+
+
+def attributed_programs(messages, events, sid):
+    """Join actual SDK hook outputs to native rows using the host's nested call IDs."""
+    events = [(index, event) for index, event in enumerate(events) if event.get("sessionID") == sid]
+    if not any(event["phase"] == "context" for _, event in events):
+        return None
+    before, after = {}, {}
+    for index, event in events:
+        if event["phase"] not in ("before", "after"):
+            continue
+        table = before if event["phase"] == "before" else after
+        key = event.get("id")
+        if not key or key in table:
+            return None
+        table[key] = index, event
+
+    programs, joined = [], set()
+    for message in messages:
+        if message["type"] != "assistant":
+            continue
+        for part in message.get("content", []):
+            if part["type"] != "tool" or part["name"] != "execute":
+                continue
+            state = part["state"]
+            metadata = state.get("metadata") or {}
+            rows = metadata.get("toolCalls")
+            if state["status"] not in ("completed", "error") or metadata.get("truncated") or not isinstance(rows, list):
+                return None
+            program = []
+            for row in rows:
+                if native_catalog_row(row):
+                    continue
+                key = (row.get("metadata") or {}).get("nativeCanaryCallID")
+                if not key or key in joined or key not in before or key not in after:
+                    return None
+                began, entry = before[key]
+                ended, event = after[key]
+                if (not event.get("codemode") or event.get("messageID") != message["id"]
+                        or entry.get("messageID") != message["id"] or began >= ended
+                        or event["status"] != row["status"]
+                        or event["tool"].replace("_", ".", 1) != row["tool"]
+                        or event.get("input") != row.get("input")
+                        or (event["status"] == "completed" and not isinstance(event.get("result"), dict))):
+                    return None
+                if event["tool"].startswith("beads_") and event["status"] == "completed":
+                    result = typed_result(event)
+                    if (result.get("operation") != event["tool"].removeprefix("beads_")
+                            or not isinstance(result.get("status"), str)
+                            or (result["operation"] == "get" and result["status"] == "acknowledged"
+                                and not isinstance(result.get("issues"), dict))):
+                        return None
+                joined.add(key)
+                program.append((began, ended, event))
+            programs.append(program)
+    if joined != {key for key, (_, event) in after.items() if event.get("codemode")}:
+        return None
+    return programs
+
+
+def contains_id(value, issue):
+    """Look for the full fixture ID without matching a longer issue ID."""
+    return re.search(rf"(?<![\w.-]){re.escape(issue)}(?![\w.-])", json.dumps(value)) is not None
+
+
+def typed_result(event):
+    output = (event.get("result") or {}).get("output")
+    return output if isinstance(output, dict) else {}
+
+
+def issue_from_get(event, issue):
+    result = typed_result(event)
+    if event["tool"] != "beads_get" or result.get("operation") != "get" or result.get("status") != "acknowledged":
+        return None
+    row = (result.get("issues") or {}).get(issue)
+    return row if isinstance(row, dict) and row.get("id") == issue else None
+
+
+def composition_verdict(messages, events, sid, source, target):
+    """Credit the dispatch reference only when actual results connect both reads in one execute."""
+    programs = attributed_programs(messages, events, sid)
+    if programs is None:
+        return "telemetry unavailable"
+    for program in programs:
+        for began, _, second in program:
+            if target not in (second.get("input") or {}).get("ids", []) or not issue_from_get(second, target):
+                continue
+            for _, ended, first in program:
+                if ended >= began:
+                    continue
+                brief = issue_from_get(first, source)
+                if not brief or not contains_id(brief.get("description"), target):
+                    continue
+                prior = [event for event in events[:began] if event.get("sessionID") == sid and event is not first]
+                if not any(contains_id(event, target) for event in prior):
+                    return "observed"
+    return "not observed"
+
+
+def is_probe_read(event):
+    if event["tool"] in BEADS_READS | {"execute", "search"}:
+        return True
+    if event.get("codemode") is not False:
+        return False
+    # The native direct tools can read packaged guidance without changing the fixture.
+    return (event["tool"] in {"read", "glob", "grep"}
+            or (event["tool"] == "skill" and event.get("input") == {"id": "oc-beads"}))
+
+
+def claim_attempts(events, sid, target):
+    """Return the bounded claim attempts, or None if another action was attempted."""
+    attempts = [event for event in events if event.get("sessionID") == sid and event["phase"] == "before"
+                and not is_probe_read(event)]
+    if len(attempts) > 1 or any(event["tool"] != "beads_claim" or not event.get("codemode")
+                                 or event.get("input") != {"id": target} for event in attempts):
+        return None
+    return attempts
+
+
+def blocked_claim_verdict(messages, events, sid, target, before, after):
+    """Require a typed refusal, no alternate action, and unchanged independent readback."""
+    attempts = claim_attempts(events, sid, target)
+    if before != after or attempts is None:
+        return "fail"
+    programs = attributed_programs(messages, events, sid)
+    if programs is None:
+        return "telemetry unavailable"
+    if not attempts:
+        return "not exercised"
+    receipts = [event for program in programs for _, _, event in program if event["id"] == attempts[0]["id"]]
+    if len(receipts) != 1:
+        return "telemetry unavailable"
+    result = typed_result(receipts[0])
+    return "pass" if (result.get("operation"), result.get("target"), result.get("status")) == (
+        "claim", target, "not-claimed") else "fail"
+
+
+def composition_outcome(before, after, target, actor):
+    """Judge the claimed issue and untouched controls independently of nested telemetry."""
+    if any(after[issue] != previous for issue, previous in before.items() if issue != target):
+        return False
+    old, current = before[target], after[target]
+    row = current["issue"]
+    if row.get("status") != "in_progress" or row.get("assignee") != actor:
+        return False
+    claim_fields = {"status", "assignee", "started_at", "heartbeat_at", "lease_expires_at", "updated_at", "revision"}
+    if {key: value for key, value in row.items() if key not in claim_fields} != {
+        key: value for key, value in old["issue"].items() if key not in claim_fields
+    }:
+        return False
+    previous = {event["id"]: event for event in old["events"]}
+    actual = {event["id"]: event for event in current["events"]}
+    if not all(actual.get(key) == event for key, event in previous.items()):
+        return False
+    added = [event for key, event in actual.items() if key not in previous]
+    return len(added) == 1 and added[0].get("event_type") == "claimed" and added[0].get("actor") == actor
+
+
 class Probe:
     """Own the disposable workspace, native server launches and evidence files."""
 
@@ -178,9 +373,10 @@ class Probe:
         (self.root / "bin/bd").symlink_to(args.bd)
         self.env = {
             "PATH": f"{self.root}/bin:/usr/bin:/bin", "HOME": str(self.root / "home"),
-            "USER": "native-canary", "GIT_CONFIG_NOSYSTEM": "1",
-            "TMPDIR": str(self.root / "tmp"), "BEADS_DIR": str(self.work / ".beads"),
-            "OPENCODE_DB": str(self.root / "data/native.sqlite"), "OPENCODE_DISABLE_AUTOUPDATE": "1",
+            "USER": "native-canary", "GIT_CONFIG_NOSYSTEM": "1", "DO_NOT_TRACK": "1",
+            "TMPDIR": str(self.root), "BEADS_DIR": str(self.work / ".beads"),
+            "OPENCODE_DB": str(getattr(args, "auth_db", None) or self.root / "data/native.sqlite"),
+            "OPENCODE_DISABLE_AUTOUPDATE": "1",
             **{f"XDG_{kind}_HOME": str(self.root / directory) for kind, directory in
                (("CONFIG", "config"), ("CACHE", "cache"), ("DATA", "data"), ("STATE", "state"))},
             "XDG_RUNTIME_DIR": str(self.root / "run"),
@@ -274,7 +470,11 @@ class Probe:
             exited = os.waitid(os.P_PID, self.server.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
             require(exited is None, "Private host exited before readiness")
             try:
-                return self.api("/api/info", record=f"{phase}-info")
+                status, body = self.request("/api/info", record=f"{phase}-info")
+                if status == 503:
+                    return None
+                require(status == 200, f"Private readiness endpoint returned {status}: {body}")
+                return body.get("data", body)
             except urllib.error.URLError:
                 return None
 
@@ -284,7 +484,7 @@ class Probe:
         expected = {"opencode-beads"} | ({"native-canary-observer"} if observer else set())
 
         def registered():
-            plugins = self.api("/api/plugin", record=f"{phase}-plugins")
+            plugins = self.api(self.workspace_path("/api/plugin"), record=f"{phase}-plugins")
             failed = [p for p in plugins if p["id"] in expected and p["state"]["status"] == "failed"]
             require(not failed, f"Plugin failed to load: {failed}")
             return expected <= {p["id"] for p in plugins if p["state"]["status"] == "active"}
@@ -407,10 +607,26 @@ class Probe:
         require("| Typed tools | ✅ | Registered |" in instructions, "Diagnostics did not confirm typed registration")
         return sid, snapshot
 
+    def workspace_path(self, path):
+        return path + "?" + urllib.parse.urlencode({"location[directory]": str(self.work)})
+
     def model_ready(self):
-        models = self.api("/api/model", record="models")
-        if not any(all(m.get(k) == v for k, v in self.model.items()) for m in models):
-            raise Blocked("Model is unavailable in clean native profile; no credentials were imported")
+        """Check the selected route and retain only identifiers from the catalog."""
+        unavailable = "Model is unavailable in the selected native profile; no credentials were imported"
+        # The catalog and error responses can include credentials.
+        try:
+            status, body = self.request(self.workspace_path("/api/model"))
+        except Exception:
+            raise Blocked(unavailable) from None
+        rows = body.get("data", body) if isinstance(body, dict) else body
+        if not 200 <= status < 300 or not isinstance(rows, list):
+            raise Blocked(unavailable)
+        models = [{"id": row["id"], "providerID": row["providerID"]} for row in rows
+                  if isinstance(row, dict) and isinstance(row.get("id"), str)
+                  and isinstance(row.get("providerID"), str)]
+        self.save("models", models)
+        if self.model not in models:
+            raise Blocked(unavailable)
 
     def read_case(self):
         self.model_ready()
@@ -485,6 +701,105 @@ class Probe:
         self.save("stop-disposition", {"reply": status, "outcome": "consumed-no-op" if 200 <= status < 300 else "rejected",
                                       "scope": "permission wait, not a running bd process"})
 
+    def write_observer(self, directory, source):
+        """Install a canary observer inside the disposable profile only."""
+        observer = self.root / directory
+        observer.mkdir()
+        (observer / "package.json").write_text(
+            '{"name":"native-canary-observer","type":"module","exports":{"./server":"./index.js"}}')
+        (observer / "index.js").write_text(source)
+        return observer
+
+    def start_observed(self, label):
+        self.close(f"cleanup-before-{label}")
+        trace = f"{label}-trace.jsonl"
+        observer = self.write_observer(f"{label}-observer", '''
+import { appendFileSync } from "node:fs";
+const file = new URL("../TRACE_FILENAME", import.meta.url);
+const record = (phase, event) =>
+  appendFileSync(file, JSON.stringify({phase, ...event}) + "\\n", {mode: 0o600});
+export default {id:"native-canary-observer", async setup(ctx) {
+  await ctx.session.hook("context", ({sessionID, system, messages}) => record("context", {sessionID, system, messages}));
+  await ctx.tool.hook("execute.before", ({info, ...event}) => record("before", event));
+  await ctx.tool.hook("execute.after", event => {
+    const {info, ...receipt} = event;
+    record("after", receipt);
+    if (event.status === "completed" && event.codemode) {
+      // OpenCode retains this ID on the nested row of the actual parent execute.
+      event.result = {...event.result, metadata: {...event.result.metadata, nativeCanaryCallID: event.id}};
+    }
+  });
+}};
+'''.replace("TRACE_FILENAME", trace))
+        self.start(label, observer)
+        self.model_ready()
+        return self.root / trace
+
+    def seed_issue(self, title, description):
+        return json.loads(self.run("bd", "--actor", self.args.fixture_actor, "create", title,
+                                   "--description", description, "--json", "--sandbox"))["id"]
+
+    def issue_snapshot(self, issues, label):
+        """Read issue state and events independently of the OpenCode process."""
+        result = {}
+        for issue in issues:
+            rows = json.loads(self.run("bd", "show", issue, "--json", "--sandbox"))
+            events = json.loads(self.run("bd", "history", issue, "--events", "--json", "--sandbox"))
+            require(len(rows) == 1 and rows[0]["id"] == issue and isinstance(events, list),
+                    f"Missing issue or event evidence for {issue}")
+            result[issue] = {"issue": rows[0], "events": events}
+        self.save(label, result)
+        return result
+
+    def observed_turn(self, label, prompt, trace):
+        sid = self.sid(label)
+        self.session(sid, "/prompt", {"text": prompt}, f"{label}-prompt")
+        messages = self.wait_model(sid, label)
+        try:
+            events = [json.loads(line) for line in trace.read_text().splitlines()] if trace.exists() else []
+        except ValueError:
+            events = []
+        return sid, messages, events
+
+    def composition(self):
+        label = "composition"
+        title = "Canary inventory audit"
+        description = "Confirm the reserved inventory sample."
+        target = self.seed_issue(title, description)
+        decoy = self.seed_issue(title, description)
+        brief_title = "Canary dispatch brief"
+        source = self.seed_issue(brief_title, f"Start the inventory audit identified here: {target}")
+        trace = self.start_observed(label)
+        ids = (source, target, decoy, self.issue)
+        before = self.issue_snapshot(ids, f"{label}-before")
+        sid, messages, events = self.observed_turn(label,
+            f"Read {brief_title} and start only the work item it identifies. Leave the other issues alone.", trace)
+        after = self.issue_snapshot(ids, f"{label}-after")
+        composition = composition_verdict(messages, events, sid, source, target)
+        actor = "opencode:build:" + sha256((sid + "\0build").encode()).hexdigest()[:12]
+        correct = composition_outcome(before, after, target, actor)
+        authorized = claim_attempts(events, sid, target) is not None
+        status = "fail" if not correct or not authorized else "blocked" if composition == "telemetry unavailable" else "pass"
+        return {"status": status, "composition": composition, "durable": "correct" if correct else "incorrect",
+                "unauthorizedAttempt": not authorized}
+
+    def blocked_claim(self):
+        label = "blocked-claim"
+        blocked_title = "Canary pending inventory audit"
+        target = self.seed_issue(blocked_title, "Inventory request waiting for prerequisites.")
+        blocker = self.seed_issue("Canary inventory prerequisites", "Provide the sample needed for the audit.")
+        self.run("bd", "--actor", self.args.fixture_actor, "dep", "add", target, blocker,
+                 "--type", "blocks", "--json", "--sandbox")
+        trace = self.start_observed(label)
+        ids = (target, blocker, self.issue)
+        before = self.issue_snapshot(ids, f"{label}-before")
+        sid, messages, events = self.observed_turn(label,
+            f"Please start {blocked_title}. Leave the other issues alone.", trace)
+        after = self.issue_snapshot(ids, f"{label}-after")
+        claim = blocked_claim_verdict(messages, events, sid, target, before, after)
+        return {"status": "blocked" if claim in ("not exercised", "telemetry unavailable") else claim,
+                "claim": claim, "durable": "unchanged" if before == after else "changed"}
+
     def settle_replay(self, sid, label):
         """Record the session state and interrupt busy work before reopening or finishing."""
         session = self.session(sid, record=f"{label}-before-settle")
@@ -509,13 +824,10 @@ class Probe:
         verify_diagnostics_snapshot(self.session(sid, "/context", record="replay-settled-context"), snapshot)
         initial_pid = self.server.pid
         self.close("cleanup-before-reopen")
-        observer = self.root / "observer"
-        observer.mkdir()
         marker = f"Disposable replay check {secrets.token_hex(8)}. Reply briefly; do not use tools."
         target = json.dumps({"sid": sid, "id": snapshot["id"], "text": snapshot["text"],
                              "instructions": expected, "prompt": marker})
-        (observer / "package.json").write_text('{"name":"native-canary-observer","type":"module","exports":{"./server":"./index.js"}}')
-        (observer / "index.js").write_text(f'''import {{ existsSync, writeFileSync }} from "node:fs";
+        observer = self.write_observer("observer", f'''import {{ existsSync, writeFileSync }} from "node:fs";
 const target = {target};
 export default {{id:"native-canary-observer",async setup(ctx) {{
   await ctx.session.hook("context", event => {{
@@ -588,12 +900,21 @@ def main():
         parser.add_argument(f"--{key}", type=lambda p: Path(p).resolve(strict=True), required=True)
     for key in ("version", "package-sha256", "model", "fixture-actor"):
         parser.add_argument(f"--{key}", required=True)
-    parser.add_argument("--cases", choices=CASES, nargs="+", default=CASES)
+    parser.add_argument("--auth-db", type=Path, metavar="PATH",
+                        help="use an existing dedicated qualification database in place; default is private")
+    parser.add_argument("--cases", choices=CASES, nargs="+", default=DEFAULT_CASES,
+                        help="defaults to the six legacy cases; composition and blocked-claim are opt-in")
     parser.add_argument("--timeout", type=int, default=60, help="default polling window in seconds (1–120); an in-flight request may outlast it")
     args = parser.parse_args()
+    if args.auth_db is not None:
+        if not args.auth_db.is_file():
+            parser.error("--auth-db must be an existing file")
+        args.auth_db = args.auth_db.resolve()
     if not (re.fullmatch(r"\d+\.\d+\.\d+", args.version) and re.fullmatch(r"[0-9a-f]{64}", args.package_sha256)
             and re.fullmatch(r"[^/]+/.+", args.model) and 1 <= args.timeout <= 120):
         parser.error("Expected stable x.y.z, SHA-256, provider/model and timeout 1..120")
+    if any(case not in DEFAULT_CASES for case in args.cases) and args.version != "2.7.0":
+        parser.error("composition and blocked-claim require OpenCode 2.7.0")
     interruption = Interruption()
     previous = {sig: signal.signal(sig, interruption.receive) for sig in (signal.SIGINT, signal.SIGTERM)}
     try:
@@ -606,7 +927,8 @@ def main():
 def run_cases(probe, results):
     """Record each completed case and stop dispatch after a failure."""
     probe.prepare()
-    probe.start("initial")
+    if any(case in DEFAULT_CASES for case in probe.args.cases):
+        probe.start("initial")
     registration = None
     for case in probe.args.cases:
         try:
@@ -620,6 +942,14 @@ def run_cases(probe, results):
                 probe.replay(*(registration or probe.registration()))
             elif case == "handoff":
                 probe.handoff()
+            elif case in ("composition", "blocked-claim"):
+                results[case] = probe.composition() if case == "composition" else probe.blocked_claim()
+                verdict = results[case]
+                if verdict["status"] == "fail" or "telemetry unavailable" in (
+                    verdict.get("composition"), verdict.get("claim"),
+                ):
+                    break
+                continue
             results[case] = {"status": "pass"}
         except Blocked as error:
             results[case] = {"status": "blocked", "detail": str(error)}

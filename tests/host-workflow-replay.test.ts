@@ -113,7 +113,7 @@ test("registered mixed workflow and legacy hooks expand replay once before locat
 });
 
 test("restores a saved workflow by ID from native context after the SDK projects a metadata-free user message", async () => {
-  const f = createHost({ appVersion: "2.3.0" });
+  const f = createHost({ appVersion: "2.7.0" });
   const c = commandFixture(f);
   const order: string[] = [];
   const cleanup = await setupBeads(f.ctx, { warn: () => {} });
@@ -209,7 +209,7 @@ test("overlapping snapshot reads share a lifecycle while actual invalidations re
       const cleanup = await setupBeads(f.ctx, {
         warn: () => {},
         runtime: {
-          guard: async () => ({ kind: "ready", version: "1.3.4", workspace: { path: "/project/.beads" } }),
+          guard: async () => ({ kind: "ready", version: "1.5.0", workspace: { path: "/project/.beads" } }),
           prime: async () => "PRIME FIXTURE",
         },
       });

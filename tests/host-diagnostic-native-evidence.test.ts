@@ -7,11 +7,35 @@ import { PrimeProcessError, PrimeTimeoutError } from "../src/prime";
 import { createHost, sessionInfo } from "./host-fixture";
 import { commandFixture } from "./host-command-fixture";
 
+test("registered diagnostics uses only version for Beads 1.4.2", async () => {
+  const f = createHost();
+  const c = commandFixture(f);
+  const bd = mock(async (_cwd: string, args: readonly string[]) => {
+    if (args[0] === "version") return "bd version 1.4.2";
+    if (args[0] === "context") return '{"beads_dir":"/project/.beads","backend":"dolt","dolt_mode":"embedded"}';
+    if (args[0] === "hooks") return '{"hooks":[]}';
+    return "[]";
+  });
+  const cleanup = await setupBeads(f.ctx, { bd, warn: () => {} });
+  try {
+    await c.commands().get("oc-beads:diagnostics")!.execute(c.detailsInvocation);
+    const metadata = c.prompt.mock.calls.at(-1)![0].metadata as { ocBeadsWorkflow: { instructions: string } };
+    const report = metadata.ocBeadsWorkflow.instructions;
+    expect(bd.mock.calls.map(([, args]) => args)).toEqual([["version"]]);
+    expect(report).toContain("| Git hooks | — | Withheld |");
+    expect(report).toContain("| Sync target | — | Withheld · bd CLI is below the supported minimum |");
+    expect(report).toMatch(/1\.4\.2.*1\.5\.0.*back up.*operator.*\/releases\/tag\/v1\.5\.0/is);
+    expect(report).toContain("@snarkipus/opencode-beads@2.8.4");
+  } finally {
+    await cleanup();
+  }
+});
+
 test("registered diagnostics reports an embedded store with no native remotes or installed hooks", async () => {
   const f = createHost();
   const c = commandFixture(f);
   const bd = mock(async (_directory: string, args: readonly string[]) => {
-    if (args.join(" ") === "version") return "bd version 1.3.4";
+    if (args.join(" ") === "version") return "bd version 1.5.0";
     if (args.join(" ") === "context --json")
       return JSON.stringify({ beads_dir: "/unused/.beads", backend: "dolt", dolt_mode: "embedded" });
     if (args.join(" ") === "hooks list --json")
@@ -61,7 +85,7 @@ test("registered diagnostics keeps incomplete or ambiguous native target evidenc
   const bd = mock(async (_directory: string, args: readonly string[]) => {
     switch (args.join(" ")) {
       case "version":
-        return "bd version 1.3.4";
+        return "bd version 1.5.0";
       case "context --json":
         return JSON.stringify({ beads_dir: "/fixture/.beads", ...context });
       case "hooks list --json":
@@ -187,7 +211,7 @@ test("diagnostics captures witness and scoped managed guidance without remote se
   Object.assign(f.ctx.session, { get: async () => sessionInfo(root, "build") });
   const bd = async (_dir: string, args: readonly string[]) =>
     args[0] === "version"
-      ? "bd 1.3.4"
+      ? "bd 1.5.0"
       : args[0] === "context"
         ? JSON.stringify({ beads_dir: beads, cwd_repo_root: root, sync_remote: "https://user:secret@example.invalid" })
         : JSON.stringify({ hooks: [] });
@@ -209,11 +233,11 @@ test("diagnostics captures witness and scoped managed guidance without remote se
     });
     await mkdir(path.join(root, ".agents", "skills", "beads"), { recursive: true });
     await writeFile(path.join(root, ".agents", "skills", "beads", "SKILL.md"), "local skill");
-    await writeFile(path.join(beads, ".local_version"), "1.3.4\n");
+    await writeFile(path.join(beads, ".local_version"), "1.5.0\n");
     await c.commands().get("oc-beads:diagnostics")!.execute(c.detailsInvocation);
     let latest = (c.prompt.mock.calls.at(-1)![0].metadata as { ocBeadsWorkflow: { instructions: string } })
       .ocBeadsWorkflow.instructions;
-    expect(latest).toContain("Recorded 1.3.4 matches running 1.3.4");
+    expect(latest).toContain("Recorded 1.5.0 matches running 1.5.0");
     expect(latest).toContain('"sharedSkill":"readable"');
     await rm(path.join(beads, ".local_version"));
     await c.commands().get("oc-beads:diagnostics")!.execute(c.detailsInvocation);
@@ -231,7 +255,7 @@ test("captured diagnostics renders compact hook summary before explicit evidence
   const c = commandFixture(f);
   const bd = async (_directory: string, args: readonly string[]) =>
     args[0] === "version"
-      ? "bd 1.3.4"
+      ? "bd 1.5.0"
       : args[0] === "context"
         ? '{"beads_dir":"/none"}'
         : JSON.stringify({
@@ -258,10 +282,11 @@ test("native hook failures and installation mismatches stay independent of the s
   let hookOutput = "broken";
   let timedOut = false;
   const calls: string[] = [];
+  let version = "bd 1.5.0";
   const bd = async (_directory: string, args: readonly string[]) => {
     const command = args.join(" ");
     calls.push(command);
-    if (command === "version") return "bd 1.3.4";
+    if (command === "version") return version;
     if (command === "context --json") return '{"beads_dir":"/none","backend":"dolt","dolt_mode":"embedded"}';
     if (command === "hooks list --json") {
       if (timedOut) throw new PrimeTimeoutError(5, "bd hooks list --json");
@@ -285,6 +310,13 @@ test("native hook failures and installation mismatches stay independent of the s
     timedOut = true;
     expect(await capture()).toContain("hooks list observation unavailable or unsupported");
     timedOut = false;
+    version = "unknown";
+    calls.length = 0;
+    const unconfirmed = await capture();
+    expect(unconfirmed).toContain("| bd CLI | ❌ | version not confirmed |");
+    expect(calls).toEqual(["version", "hooks list --json"]);
+    version = "bd 1.5.0";
+
     const shim = { Name: "pre-push", Installed: true, Version: "", IsShim: true, Outdated: false };
     hookOutput = JSON.stringify({ hooks: [shim] });
     const ordinaryShim = await capture();
@@ -299,7 +331,7 @@ test("native hook failures and installation mismatches stay independent of the s
       hooks: [
         { Name: "pre-commit", Installed: true, Version: "", IsShim: false, Outdated: false },
         { Name: "post-merge", Installed: true, Version: "1.2.0", IsShim: false, Outdated: true },
-        { Name: "pre-push", Installed: true, Version: "1.3.4", IsShim: true, Outdated: false },
+        { Name: "pre-push", Installed: true, Version: "1.5.0", IsShim: true, Outdated: false },
       ],
     });
     const report = await capture();
@@ -339,7 +371,7 @@ test("diagnostics identifies incomplete root guidance and a missing shared skill
   Object.assign(f.ctx.session, { get: async () => sessionInfo(root, "build") });
   const bd = async (_directory: string, args: readonly string[]) =>
     args[0] === "version"
-      ? "bd 1.3.4"
+      ? "bd 1.5.0"
       : args[0] === "context"
         ? JSON.stringify({ beads_dir: path.join(root, ".beads"), cwd_repo_root: root })
         : '{"hooks":[]}';

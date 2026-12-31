@@ -123,7 +123,7 @@ N1 operations SHALL acknowledge only evidenced outcomes and distinguish failure,
 
 ### Requirement: Typed daily-loop composition
 
-The integration SHALL require Beads 1.3.1 or later and expose the sixteen-operation beads daily-loop namespace with declared discriminated outputs and fixed supported argv in the accepted subcommand-first canonical form with --sandbox. It SHALL preserve CLI state/claim ownership, per-operation permissions, executor attribution, partial/uncertain outcomes and sole acknowledgement. It SHALL NOT expose generic argv or workflow macros, infer authority from readiness, or retry ambiguous writes.
+The integration SHALL require Beads 1.5.0 or later and expose the sixteen-operation beads daily-loop namespace with declared discriminated outputs and fixed supported argv in the accepted subcommand-first canonical form with --sandbox. It SHALL preserve CLI state/claim ownership, per-operation permissions, executor attribution, partial/uncertain outcomes and sole acknowledgement. It SHALL NOT expose generic argv or workflow macros, infer authority from readiness, or retry ambiguous writes.
 
 #### Scenario: Bounded discovery is incomplete
 
@@ -286,3 +286,78 @@ The packaged Beads Code Mode reference SHALL distinguish programmatic compositio
 
 - **WHEN** independent reads could overlap
 - **THEN** guidance recommends sequential calls regardless of storage mode, without prescribing a parallel batch size or prohibiting concurrency
+
+### Requirement: Evidenced blocked-claim refusal
+
+Typed claim SHALL return `not-claimed` for a blocked issue only when the whole native reply matches the captured local-blocker refusal and names the requested issue. It SHALL NOT infer this from the CLI version, exit code or dependency reads, or repeat native advice to force a claim. The existing already-assigned refusal SHALL keep its result. Any other unacknowledged started claim SHALL remain `uncertain`.
+
+#### Scenario: Beads refuses a claim on a locally blocked issue
+
+- **WHEN** an authorized claim starts and the complete native reply matches the captured local-blocker refusal for the requested issue
+- **THEN** the result is `not-claimed` with the target, the actual actor and a plain statement that the issue is blocked
+- **AND** no persistence gap is recorded and no second write is attempted
+
+#### Scenario: The refusal is incomplete or does not match
+
+- **WHEN** the failed claim reply is truncated, malformed, has text before or after the captured refusal, names another issue, reports more than one failure, includes standard output, concerns an external dependency or gives an unrecognized reason
+- **THEN** the result is `uncertain` and retains the existing readback and recovery guidance
+- **AND** a mention of the requested ID or the word "blocked" is not enough to change that result
+
+#### Scenario: The issue is already assigned
+
+- **WHEN** native Beads returns the existing already-assigned refusal for the requested issue
+- **THEN** the result remains `not-claimed` under the existing evidence rules
+
+#### Scenario: Native text recommends forcing the claim
+
+- **WHEN** a failed claim reply includes advice to use a force option
+- **THEN** the returned detail and any recovery text omit that advice for both `not-claimed` and `uncertain` results
+
+#### Scenario: The caller receives a blocked refusal
+
+- **WHEN** a claim returns `not-claimed` because the issue is blocked
+- **THEN** packaged guidance directs the caller to report the refusal and stop dependent work, inspecting blockers only under existing permissions
+- **AND** it does not suggest the native force override, a status update or another issue as a substitute for the claim
+
+### Requirement: Native claim lease guidance
+
+Packaged guidance SHALL explain that a claim's assignment and its lease are separate, and that an authorized worker renews its lease through the native CLI under its actual actor. The integration SHALL NOT add a typed heartbeat, renew leases automatically or direct workers to reclaim other claims.
+
+#### Scenario: Work can outlast its lease
+
+- **WHEN** a worker holds a claim in a project that returns stale claims to ready work
+- **THEN** guidance directs it to renew the lease during long work with separately authorized direct shell
+- **AND** if renewal is unavailable, the worker discloses that limitation rather than claiming continued protection
+
+#### Scenario: Renewal fails
+
+- **WHEN** a native heartbeat is refused or its result is uncertain
+- **THEN** guidance directs the worker to stop further writes and read the current assignee and status before continuing
+- **AND** it does not force, reassign or automatically repeat the claim
+
+### Requirement: Separate evidence for composed discovery
+
+Release qualification SHALL measure uncoached typed discovery and data-dependent composition separately from durable Beads outcomes. Neither result SHALL stand in for the other.
+
+#### Scenario: An uncoached agent composes dependent reads
+
+- **WHEN** a fresh agent receives an ordinary work request that does not name Beads tools, operations, Code Mode or a calling pattern
+- **THEN** composition is credited only when records attributed to one Code Mode program show a completed, successful Beads read returning an issue ID and a later completed, successful Beads read using that ID as input
+- **AND** the later read returned the issue needed for the request, and the ID was not available to the agent before the first read or from another call
+
+#### Scenario: Only part of the chain is recorded
+
+- **WHEN** the records do not show the first read's returned ID, the second read's input or the successful completion of both
+- **THEN** composition is reported as telemetry unavailable, not as observed or as an agent failure to compose
+- **AND** permission requests alone, program text and independent readback do not fill the gap
+
+#### Scenario: Final state is correct without composition
+
+- **WHEN** the requested Beads state is correct and complete records show no qualifying chain
+- **THEN** the durable outcome is reported as correct and composition is reported as not observed
+
+#### Scenario: Durable outcome is verified
+
+- **WHEN** a qualification session ends
+- **THEN** a separate native CLI process checks issue state, assignee and relevant events
+- **AND** agent prose, exact program text and transcript wording are not used as pass evidence

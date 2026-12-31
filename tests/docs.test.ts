@@ -1,3 +1,4 @@
+import { DIAGNOSTICS_HELP } from "../src/diagnostics";
 import { describe, expect, test } from "bun:test";
 import { readFile, stat } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -242,6 +243,8 @@ describe("documentation integrity", () => {
   test("runtime compatibility declarations agree with the manifest", () => {
     expect(manifest.beads.minimum).toBe(MINIMUM_BD_VERSION);
     expect(peerRange).toBe(SUPPORTED_OPENCODE_RANGE);
+    expect(developmentVersion).toBe(peerRange);
+    expect(DIAGNOSTICS_HELP).toContain(`OpenCode ${peerRange} is supported`);
   });
 
   test("the README and guide agree with the changelog release and manifest compatibility ranges", () => {
@@ -254,8 +257,9 @@ describe("documentation integrity", () => {
     };
     const guide = "docs/user-guide.md";
     const documentedRange = readRange(guide, `OpenCode (${documentedVersion})`);
-    expect(readRange("README.md", "OpenCode")).toEqual(documentedRange);
+
     const candidateRange = peerRange.split(" || ").sort();
+    expect(readRange("README.md", "OpenCode")).toEqual(candidateRange);
     const reconciled = manifest.version === documentedVersion && documentedRange.join(",") === candidateRange.join(",");
     const candidateComponent = `OpenCode (${manifest.version} candidate)`;
     const candidateRows = compatibilityRows(guide)
@@ -328,6 +332,15 @@ describe("documentation integrity", () => {
     ]);
     const recovery = "https://github.com/gastownhall/beads/blob/v1.2.2/docs/RECOVERY-1.2.1.md";
     expectLinks("docs/user-guide.md", [recovery]);
+    const upgrade = "https://github.com/gastownhall/beads/releases/tag/v1.5.0";
+    for (const file of [
+      "README.md",
+      "docs/user-guide.md",
+      "docs/diagnostics.md",
+      "assets/oc-beads/resources/TROUBLESHOOTING.md",
+    ]) {
+      expectLinks(file, [upgrade]);
+    }
   });
 
   test("retains literal invocation and report identifiers in the relevant references", () => {

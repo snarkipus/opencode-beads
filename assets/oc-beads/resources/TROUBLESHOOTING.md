@@ -40,7 +40,7 @@ ordinary compact approval selects neither. Always supply explicit `--actor`
 for admin compact, which has its own local default of `agent`; do not inherit
 that default or the human Git identity.
 
-In the inspected Beads 1.3.1 help, admin compact's Usage/flags identify the semantic
+In the Beads 1.5.0 help, admin compact's Usage/flags identify the semantic
 operation but its examples still say `bd compact`. Its discard wording also
 conflicts with restore's snapshot description. Do not copy those stale examples
 or promise reversibility from that conflicting help. Report the uncertainty and
@@ -49,21 +49,19 @@ execute administration to validate this prose or repair upstream behavior.
 
 ## Store, migration, or routing problem
 
-If the CLI reports no store, an outdated schema, an unexpected location, or a
-redirect, do not initialize, migrate, reroute, repair, or synchronize it
+If the CLI reports no store, an unexpected location, or a redirect,
+do not initialize, migrate, reroute, repair, or synchronize it
 automatically. Preserve the diagnostic and ask the authorized owner to choose a
 supported recovery. The plugin's context guard is not permission to bypass the
 same restriction through a shell command.
 
-If Beads requires schema migration consent, report the native detail and defer the one-way
-upgrade to the operator. The operator backs up outside `.beads/` with the
-existing CLI before upgrading, coordinates shared clients, and designates one
-migrating clone per synced database. `bd migrate schema` gives consent without
-another prompt. `BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` give standing
-consent on their respective routes. Leave them unset during routine use and
-never enable them in response to the refusal. A recorded CLI version describes
-CLI provenance only. Base any store-access claim on actual operation results,
-and treat a skipped-memories notice as partial prime output. [Beads 1.4.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.4.0)
+If Beads refuses a store pending migration, stop. Tell the operator to back up
+first with the older bd version that last worked with this store and refer them
+to the upstream notes.
+Never consent, migrate, force, sync, or work around the refusal. Migration,
+restore, clone adoption and shared-server upgrades are outside plugin
+qualification. Base any store-access claim on actual operation results and treat
+a skipped-memories notice as partial prime output. [Beads 1.5.0 upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0)
 
 ## Permission denial or external access prompt
 
@@ -100,7 +98,10 @@ Do not try a destructive call to find out or substitute a different mutation.
 Bare rename-prefix delivers the advertised migration/reference-impact explanation.
 A concrete migration requires a desired prefix and project scope; a fully scoped
 migration request supplies its bounded authority without another generic approval.
-Preview the affected set first. Afterward compare representative IDs and edges
+For a change that applies only to new issues, Beads 1.5.0 provides
+`bd rename-prefix <new-prefix> --mint-only`. It preserves existing IDs and
+text references. Dependencies spanning the two prefixes do not block readiness.
+For a full rename, preview the affected set with `--dry-run`. Afterward compare representative IDs and edges
 with their prior state. Inspect text references separately: a successful rename
 does not prove prose was rewritten. Report remaining old IDs and sampling limits.
 Do not infer a prefix, migration or collateral rewrites. Real restrictions and

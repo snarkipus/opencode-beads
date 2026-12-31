@@ -36,7 +36,7 @@ Task details and short-lived failures belong with the issue. Search existing
 memory before recording a validated lesson that will likely help elsewhere.
 Include its scope and evidence, use the actual executor actor for memory writes,
 and amend stale knowledge intentionally. Do not save every task outcome as
-global memory.
+reusable project memory.
 
 ## Validate and hand off
 

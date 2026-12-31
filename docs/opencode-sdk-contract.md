@@ -11,18 +11,19 @@ to live at this path is preserved as
 
 ## Versions and sources
 
-- Package declarations: optional peer `@opencode/plugin` `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7 || 2.7.0`, and
-  `2.6.7` for development typing only. Production source uses type-only imports
-  from `@opencode/plugin` and its `promise/tool`, `promise/session`, and
+- Package declarations: optional peer and development pin for `@opencode/plugin`
+  both use exact `2.7.0`. Production source uses type-only imports from
+  `@opencode/plugin` and its `promise/tool`, `promise/session`, and
   `promise/command` subpaths. The adapter runs on the OpenCode host’s runtime.
-- Development source: [OpenCode 2.6.7](https://github.com/anomalyco/opencode/tree/e78283a2217c8c7501c5b45a4687ab1781f8e8c2).
-- Pinned host source for 2.3.0 (support floor): `anomalyco/opencode` [`a6b15d33daf6ab7d35569f6d711fdb630b9f04e7`](https://github.com/anomalyco/opencode/tree/a6b15d33daf6ab7d35569f6d711fdb630b9f04e7).
-- Pinned host source for 2.4.1: `anomalyco/opencode` [`6f0514052a3c859894ad01bb14cc14dda1e44b96`](https://github.com/anomalyco/opencode/tree/6f0514052a3c859894ad01bb14cc14dda1e44b96).
-- Pinned host source for 2.4.2: `anomalyco/opencode` [`fc31a485317970bcf6be7b431a9830aaef875731`](https://github.com/anomalyco/opencode/tree/fc31a485317970bcf6be7b431a9830aaef875731).
-- Pinned host source for 2.4.4: `anomalyco/opencode` [`5b84793faccfc258d866080ae3d9bdc3586c6ae9`](https://github.com/anomalyco/opencode/tree/5b84793faccfc258d866080ae3d9bdc3586c6ae9).
-- Pinned host source for 2.4.5: `anomalyco/opencode` [`891bb1ba27226896e237752663fa4d9e5067ed1d`](https://github.com/anomalyco/opencode/tree/891bb1ba27226896e237752663fa4d9e5067ed1d).
-- Pinned host source for 2.4.6: `anomalyco/opencode` [`9f37636147b5426080bb14cac524cca7ca71f116`](https://github.com/anomalyco/opencode/tree/9f37636147b5426080bb14cac524cca7ca71f116).
-- Pinned host source for 2.5.0: `anomalyco/opencode` [`e6b216fd824d02493c7696e0dd012ddead3e6135`](https://github.com/anomalyco/opencode/tree/e6b216fd824d02493c7696e0dd012ddead3e6135).
+- Development and supported host source: [OpenCode 2.7.0](https://github.com/anomalyco/opencode/tree/0bca64a044e2313bc4120aabb9b7eef995dcee1c).
+- Historical source references for earlier host qualification follow.
+- Earlier host source for 2.3.0: `anomalyco/opencode` [`a6b15d33daf6ab7d35569f6d711fdb630b9f04e7`](https://github.com/anomalyco/opencode/tree/a6b15d33daf6ab7d35569f6d711fdb630b9f04e7).
+- Earlier host source for 2.4.1: `anomalyco/opencode` [`6f0514052a3c859894ad01bb14cc14dda1e44b96`](https://github.com/anomalyco/opencode/tree/6f0514052a3c859894ad01bb14cc14dda1e44b96).
+- Earlier host source for 2.4.2: `anomalyco/opencode` [`fc31a485317970bcf6be7b431a9830aaef875731`](https://github.com/anomalyco/opencode/tree/fc31a485317970bcf6be7b431a9830aaef875731).
+- Earlier host source for 2.4.4: `anomalyco/opencode` [`5b84793faccfc258d866080ae3d9bdc3586c6ae9`](https://github.com/anomalyco/opencode/tree/5b84793faccfc258d866080ae3d9bdc3586c6ae9).
+- Earlier host source for 2.4.5: `anomalyco/opencode` [`891bb1ba27226896e237752663fa4d9e5067ed1d`](https://github.com/anomalyco/opencode/tree/891bb1ba27226896e237752663fa4d9e5067ed1d).
+- Earlier host source for 2.4.6: `anomalyco/opencode` [`9f37636147b5426080bb14cac524cca7ca71f116`](https://github.com/anomalyco/opencode/tree/9f37636147b5426080bb14cac524cca7ca71f116).
+- Earlier host source for 2.5.0: `anomalyco/opencode` [`e6b216fd824d02493c7696e0dd012ddead3e6135`](https://github.com/anomalyco/opencode/tree/e6b216fd824d02493c7696e0dd012ddead3e6135).
 - See [compatibility evidence](compatibility-evidence.md) for exact native runs and their limits. SDK and fixture checks alone do not establish native behavior.
 - Earlier host source for 2.2.6: `anomalyco/opencode`
   [`dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06`](https://github.com/anomalyco/opencode/tree/dc2ffcf8bf26f9e669b6aa22b95f50e12be15e06).
@@ -33,7 +34,7 @@ to live at this path is preserved as
   [commands](https://opencode.ai/v2/docs/commands/),
   [skills](https://opencode.ai/v2/docs/skills/) and the published OpenAPI
   document (`https://opencode.ai/v2/openapi.json`).
-- Beads: supported minimum `bd` 1.3.1 (`package.json` `beads.minimum`, enforced
+- Beads: supported minimum `bd` 1.5.0 (`package.json` `beads.minimum`, enforced
   by `src/guard.ts`); the CLI facts the plugin depends on are exercised by
   [`scripts/bd-contract.ts`](../scripts/bd-contract.ts). See the
   [artifact policy](beads-artifact-policy.md).
@@ -103,8 +104,8 @@ records the release link, reviewed baseline and SDK outcome. Newer unreviewed
 releases fail the independent monitor even if SDK checks pass. Retrieval/install
 or compatibility failures remain failures, not successful no-change results.
 
-Before releasing host-facing changes, check the support floor on demand with
-the existing `beads-contract` SDK checks (`opencode_version: v2.3.0`) or their
+Before releasing host-facing changes, check the supported host SDK on demand with
+the existing `beads-contract` SDK checks (`opencode_version: v2.7.0`) or their
 local equivalent. Review the release notes and relevant tagged source before deliberately advancing
 the reviewed-version file. Passing SDK checks does not automatically admit a new
 host version, change the pinned SDK, update consumer installations or establish
@@ -132,10 +133,11 @@ The package default-exports `{ id: "opencode-beads", setup }` (the shape
 plugin as `<name>/server`, then `<name>`; the package exports both to
 `src/plugin.ts`, and the package smoke test checks both.
 
-`setup` reads `ctx.app.version` and registers nothing outside `>=2.3.0 <2.4 || 2.4.1 || 2.4.2 || 2.4.3 || 2.4.4 || 2.4.5 || 2.4.6 || 2.5.0 || 2.5.1 || 2.6.1 || 2.6.3 || 2.6.4 || 2.6.5 || 2.6.6 || 2.6.7 || 2.7.0`,
-emitting one `[opencode-beads]` warning instead. Diagnostics uses the same selector
-(`src/host-admission.ts`). Governing rule:
-[Explicit native availability and fallback](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).
+`setup` reads `ctx.app.version` and registers only for OpenCode `2.7.0`, including
+build metadata. An unsupported version receives one `[opencode-beads]` warning
+that names the supported version. Diagnostics uses the same selector in
+`src/host-admission.ts`.
+See the [canonical requirement](../openspec/specs/workflow-access/spec.md#requirement-explicit-native-availability-and-fallback).
 
 ## Interface map
 

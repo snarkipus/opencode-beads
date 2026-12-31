@@ -109,6 +109,16 @@ WORKTREES only for relevant worktree context.
   Give delegated instructions the delegate's real actor and have the
   executing worker claim its own authorized work. A deliberate handoff changes
   ownership; parent review does not.
+- If Beads refuses a claim because the issue is blocked, report the refusal
+  and stop dependent work. Inspect blockers only with separate permission.
+  Do not override the refusal, change status, or claim a replacement.
+- During long work, the claim lease can expire while the assignee remains.
+  Renew it before expiry with the native heartbeat shown above, using
+  separately authorized direct shell and your actual executor actor. If
+  renewal is unavailable, disclose that limitation. If renewal fails or
+  its result is uncertain, stop further writes and verify the current
+  assignee and status before continuing.
+
 - Read back `created_by` (audit author), `owner` (record/account ownership), and
   `assignee` (executor) separately. Leave new work unassigned unless assignment
   is intentional. Preserve historical authorship; document provenance
@@ -149,7 +159,9 @@ Attempts, issue-specific test results, decisions, and the next action belong on
 the issue. Use persistent Beads memory only for validated project knowledge that
 will likely help beyond this issue. Search for existing knowledge first, then
 update it deliberately with scope and evidence; a temporary failure usually
-belongs in the task record rather than global memory. Recall before updating an
+belongs in the task record. By default, Beads stores persistent memories in the
+selected workspace database. Use its memory commands against the intended workspace.
+Recall before updating an
 existing stable key: writing the same key replaces its content in place.
 
 ```sh
@@ -168,11 +180,10 @@ to the real restrictions above. It does not authorize incidental synchronization
 Examples assume a project policy prohibiting automatic remote updates and include
 `--sandbox`; it only suppresses Dolt auto-push and provides no migration safety.
 Native Beads owns store opening, schema bounds and upgrade semantics; ordinary
-full prime may open or migrate a store. The plugin adds no migration command.
-Agent-initiated migration or repair still requires explicit applicable authority.
-When a schema upgrade requires consent, prime can load workflow text while
-Beads refuses issue operations. Respect the native notice that persistent
-memories were skipped and defer schema consent to the operator.
+full prime may open or migrate a store. If Beads refuses store access pending
+migration, stop and refer the operator to the backup-first upstream notes. Never
+consent, migrate, force, sync, or work around the refusal. Prime may still load
+workflow text and report that persistent memories were skipped.
 
 ## Validation, handoff, and stopping
 

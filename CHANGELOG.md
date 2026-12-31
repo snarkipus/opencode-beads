@@ -18,6 +18,21 @@ and this project attempts to adhere to [Semantic Versioning](https://semver.org/
 
 ## [Unreleased]
 
+## [3.0.0]
+
+### Changed
+
+- **Breaking:** The plugin now requires exactly OpenCode 2.7.0 and Beads 1.5.0 or later. The optional peer and development SDK both target 2.7.0. The CLI contract was verified on Beads 1.5.0 and 1.5.1.
+- **Before upgrading**, back up existing stores with the current CLI. Older CLIs stop at the version check. If Beads requires migration consent, the plugin stops and leaves that decision to the operator. See the [upgrade guide](docs/user-guide.md#upgrading) and [Beads release notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
+- To stay on an older setup, pin plugin 2.8.4 with Beads 1.3.1 or later and a [compatible host](docs/user-guide.md#historical-host-compatibility).
+
+### Fixed
+
+- Confirmed local blocked claims return `not-claimed`, including responses with Windows line endings. Unrecognized failures after dispatch remain `uncertain`.
+- If Beads requires migration consent, a multi-issue `get` now fails as a whole instead of returning partial results. The plugin leaves the decision to the operator.
+- Claim errors no longer suggest forcing an override.
+- The session reminder now includes dependency reads that failed their preflight check.
+
 ## [2.8.4]
 
 ### Changed
@@ -622,7 +637,8 @@ Documentation-only release; the plugin code is unchanged from 1.0.0. It updates 
 
 - Josh Thomas <josh@joshthomas.dev> (maintainer)
 
-[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v2.8.4...HEAD
+[unreleased]: https://github.com/snarkipus/opencode-beads/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/snarkipus/opencode-beads/releases/tag/v3.0.0
 [2.8.4]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.4
 [2.8.3]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.3
 [2.8.2]: https://github.com/snarkipus/opencode-beads/releases/tag/v2.8.2

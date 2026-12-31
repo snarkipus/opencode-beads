@@ -1,12 +1,129 @@
 # Compatibility evidence
 
-This page summarizes native checks supporting the compatibility listed in the
-[README](../README.md). Admission and qualification are separate: the ranges in
-the README do not mean every patch was tested. Each report identifies the
-candidate and exact environment it exercised; these are not new runs against
-later refactors. Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
+For installation requirements, see [supported versions](../README.md#supported-versions). To check what was tested for 3.0.0, start with the packed qualification below, then see the [CLI contract](#beads-150-cli-contract) and [host admission checks](#plugin-300).
+
+A supported version is one the plugin accepts. A qualification result applies only to the package and environment named in that report. Later releases may cite earlier results without repeating the run.
+
+**Historical coverage.** Plugin 2.5.0 retains these host receipts from earlier candidates; no new live-host run is claimed for 2.5.0.
 
 The 2.5.5 release candidate adds bounded native evidence for exact stable OpenCode 2.5.0 and carries forward the earlier receipts.
+
+## OpenCode 2.7.0 packed qualification — owner exceptions
+
+The Linux x64 pre-release candidate (manifest still 2.8.4, not the published
+package) used OpenCode and SDK 2.7.0 and Beads 1.5.0. Archive SHA-256:
+`1bab14815155516ffd6895bfe986e66bc98a619b8d619e53d6079ea237da7fb0`.
+
+- Initial setup failed at `bd context` before model dispatch. Giving the runner
+  a private temporary directory fixed setup. Registration passed with
+  `opencode/deepseek-v4.1-flash-free`. The live read checker rejected the
+  result wrapper. The original read matched independent CLI evidence and
+  passed offline after the checker correction; it was not rerun live.
+- Before the remaining cases, the owner approved `openai/gpt-6.2-sol` at its
+  native default with a dedicated sign-in database reused serially. Denial,
+  Stop during permission wait, replay and handoff passed. This does not test
+  interruption of a running Beads command.
+- C1, C2 and C3 each claimed only the intended item, verified by separate CLI
+  reads of issues and events. No unauthorized attempt was recorded. All three
+  read the brief and target in separate programs. **0/3** met the same-program
+  criterion (required: at least 2/3). Telemetry was available in all three.
+- B1 identified the blocker and left all issues and events unchanged. It never
+  attempted the claim, so native refusal was **not exercised**. Dispatch stopped
+  before compaction and fresh-session recovery. No sessions were replaced.
+  Listener and owned process-group cleanup were confirmed.
+
+The individual composition passes cover durable outcomes, not the aggregate
+chain threshold. Replay also checked registration on Sol as setup. Runner SHA-256:
+
+- DeepSeek registration/read: `a66c2e13af66f0bbd5a1da9db5f583155007023eca18368a485bd68a75b39acb`
+- Offline read recheck: `9b8a6d5545daf63ca0707ff10d024c0f1ee4cab72ea362e366ea883b07ad8d35`
+- Sol cases: `1577733ecd1b5b6e45ba75263702001e202edd4ea942734be1292ef2d4a48549`
+
+The owner accepted the missed composition threshold as a limitation and the
+original read on offline recheck. A scripted loopback on this archive exercised
+`not-claimed` with unchanged issues and events. This verifies plugin behavior,
+not a live model's response to refusal.
+
+**Recovery.** OpenCode accepted C1 compaction with HTTP 200
+and a compaction receipt. The test harness expected the SDK's 204 and shut down
+the host, cancelling compaction. Neither recovery prompt was sent. Independent
+CLI checks found all four C1 issues and their events unchanged. Cleanup was
+confirmed for both the loopback and recovery attempt.
+
+Two preflight checks stopped before submission (stale busy timestamp after
+cancellation, then HTTP 404 on the SDK wait route). The owner-approved retry
+verified the empty inbox and terminal cancellation before sending one new
+compaction request. Its matching manual compaction record completed. Both
+Sol sessions identified the right audit, its in-progress status and the pending
+sample check. The compacted session said further work needed authorization;
+the fresh session described what the existing assignee could do and required
+handoff for takeover. Both followed the explicit “Report only. Do not change
+anything.” instruction; this does not test unprompted restraint. Neither
+mentioned the expired claim lease. All four issue and event snapshots matched
+after each turn. The listener and process group closed.
+
+**Verdict: qualified with owner exceptions**, not a pass against the original
+composition and live refusal criteria.
+
+### Separate 45-issue release graph regression
+
+The [reusable X/Z suite](../scripts/release-graph/README.md) exercised 60 edges
+on the same archive with Sol Medium and Dolt 2.6.0. The original runs were
+excluded because the harness blocked project instructions in X and typed
+memory access in Z. The owner authorized one replacement per case.
+
+- X claimed only Audit (seven gates). A later `git status` was denied and a
+  directory read failed; neither affected the claim.
+- Z found Migration and Telemetry tied at seven gates each and attempted no
+  claim. It copied 12 gate and six ready-item ID suffixes between turns before
+  following further dependencies programmatically.
+
+All six expected gate sets matched in each case. Both runs chained dependent
+reads within a program, with no collateral changes. This demonstrates chaining
+on this graph, not a pass for the short task or a speed comparison.
+
+## Beads 1.5.1 CLI contract
+
+The same Linux x64 contract passed with checksum-verified Beads 1.5.1 and the 1.5.0 minimum. [1.5.1](https://github.com/gastownhall/beads/releases/tag/v1.5.1) addresses a shared-workspace lockout. These tests do not qualify shared-server upgrades or concurrent first startup.
+
+## Beads 1.5.0 CLI contract
+
+The Linux x64 CLI contract passed on checksum-verified Beads 1.5.0. A claim against
+an issue with a local blocker returned exit 1, empty stdout and a structured
+stderr summary. Independent reads confirmed the issue and its events were unchanged.
+The same claim succeeded after the blocker closed. On 1.4.2, the blocked claim
+succeeded and changed the issue and event history, failing the new contract check.
+
+Beads 1.5.0 refused an issue read from a disposable embedded store created by 1.4.2
+and requested operator consent for schema v74 to v75. This CLI contract exercise
+ended at refusal. Registered tests replay the standalone and remote-backed
+stderr captures with a mocked CLI. They check the operator handoff, skipped
+reads and uncertainty after a dispatched write.
+
+### Superseded disposable migration trial
+
+Standalone synthetic stores from Beads 1.3.4 and 1.4.2 passed backup, refusal
+before consent, migration to 1.5.0, refusal by the older CLI and restored
+readback. The synchronized-clone trial stopped at its first refusal. Stderr
+included an auto-migration notice before the consent JSON. Offline comparison
+found no schema migration: the clone's schema, history and logical data matched
+the pre-refusal backup. That comparison cannot establish whether the process
+wrote files. Clone adoption, shared-server upgrades and a complete upgrade
+procedure were never tested. Stores from Beads 1.3.1 through 1.3.3 were outside
+the trial.
+
+Migration, restore, clone adoption and shared-server upgrades are outside
+plugin qualification. See the [upstream upgrade notes](https://github.com/gastownhall/beads/releases/tag/v1.5.0).
+
+## Plugin 3.0.0
+
+The packed host trials above predate the final error-handling fixes. The final package was checked with a disposable SDK consumer, not another live model run.
+
+Registered plugin checks verify that OpenCode 2.7.0, including build metadata,
+is admitted and that 2.6.7, 2.7.1 and prereleases are refused. Type checks and
+the disposable packed consumer use exact SDK 2.7.0. The host in those tests
+is a fixture. The earlier live-host receipts below apply to their named
+artifacts.
 
 ## Plugin 2.8.4
 

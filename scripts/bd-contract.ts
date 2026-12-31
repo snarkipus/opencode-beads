@@ -346,7 +346,7 @@ export async function runContract(root: string): Promise<number> {
       (await attemptJson("bd update --claim", repo, ["update", id, "--claim", "--json"])) !== undefined,
       "bd update <id> --claim --json succeeds",
     );
-    const checkpoint = `Validated append contract.\n${literalText}`;
+    const checkpoint = `- Validated append contract.\n- ${literalText}`;
     const appended = (await attemptJson("bd update --append-notes", repo, [
       "update",
       id,
@@ -386,7 +386,10 @@ export async function runContract(root: string): Promise<number> {
         "--json",
       ]),
     );
-    const child = await attemptJson("create option-like title and selected fields", repo, [
+    const description = "--assignee=contract-description";
+    const acceptance = "--priority=0";
+    const design = "--labels=contract-design";
+    const child = await attemptJson("create with flag-like text fields", repo, [
       "create",
       "--title",
       "--assignee=x",
@@ -395,11 +398,11 @@ export async function runContract(root: string): Promise<number> {
       "--priority",
       "1",
       "--description",
-      "contract-marker description",
+      description,
       "--acceptance",
-      "contract acceptance",
+      acceptance,
       "--design",
-      "contract design",
+      design,
       "--parent",
       parent!,
       "--deps",
@@ -415,9 +418,10 @@ export async function runContract(root: string): Promise<number> {
         childRecord?.title === "--assignee=x" &&
         !childRecord.assignee &&
         childRecord.created_by === actor &&
-        childRecord.acceptance_criteria === "contract acceptance" &&
-        childRecord.design === "contract design",
-      "create preserves flag-like title as data, generated ID, selected fields and no auto-assignee",
+        childRecord.description === description &&
+        childRecord.acceptance_criteria === acceptance &&
+        childRecord.design === design,
+      "create returns flag-like text fields, a generated ID and no auto-assignee",
     );
     for (const type of ["bug", "feature", "chore"]) {
       const value = await attemptJson(`create ${type}`, repo, [
@@ -448,6 +452,16 @@ export async function runContract(root: string): Promise<number> {
           matches.length === 1 && matches[0]?.id === childId,
           `${view} supports declared filters, terminator and bounded array result`,
         );
+        if (view === "list") {
+          const stored = matches[0];
+          check(
+            stored?.id === childId &&
+              stored.description === description &&
+              stored.acceptance_criteria === acceptance &&
+              stored.design === design,
+            "a fresh list returns the stored flag-like description, acceptance and design verbatim",
+          );
+        }
       }
       for (const view of ["ready", "list", "search"]) {
         const text = view === "search" ? ["--", "contract"] : [];
@@ -638,6 +652,56 @@ export async function runContract(root: string): Promise<number> {
       "close acknowledges exact target, state and reason",
     );
     await checkReopen(id);
+  }
+
+  /** Capture the native blocked-claim refusal and verify rollback before trying the unblocked control. */
+  async function checkBlockedClaim(): Promise<void> {
+    const id = issueId(await attemptJson("create blocked issue", repo, ["create", "blocked claim fixture", "--json"]));
+    const blocker = issueId(await attemptJson("create claim blocker", repo, ["create", "claim blocker", "--json"]));
+    check(id && blocker, "blocked claim fixtures have issue IDs");
+    if (!id || !blocker) return;
+
+    await attempt("link claim blocker", repo, ["dep", "add", id, blocker, "--type", "blocks", "--json"]);
+    const show = ["show", id, "--json"];
+    const history = ["history", id, "--events", "--json"];
+    const before = await attempt("read issue before blocked claim", repo, show);
+    const eventsBefore = await attempt("read events before blocked claim", repo, history);
+    const claim = ["update", id, "--claim", "--json"];
+    try {
+      await bd(repo, claim);
+      check(false, "local blocker refuses claim");
+    } catch (error) {
+      const message = `cannot claim blocked issue: ${id} is blocked by [${blocker}] (use --force to override)`;
+      const [diagnostic, summary, ...extra] =
+        error instanceof PrimeProcessError ? error.stderr.trimEnd().split("\n") : [];
+      check(
+        error instanceof PrimeProcessError &&
+          error.exitCode === 1 &&
+          error.stdout === "" &&
+          diagnostic === message &&
+          extra.length === 0 &&
+          Bun.deepEquals(decodeJsonOrUndefined(summary), {
+            error: "1 of 1 issues failed to update",
+            failed: [{ id, error: message }],
+            schema_version: 1,
+          }),
+        "local blocker refuses claim with exit 1, empty stdout and the complete expected stderr",
+      );
+    }
+    const after = await attempt("read issue after blocked claim", repo, show);
+    const eventsAfter = await attempt("read events after blocked claim", repo, history);
+    check(before !== undefined && before === after, "blocked claim leaves the issue unchanged");
+    check(eventsBefore !== undefined && eventsBefore === eventsAfter, "blocked claim leaves issue events unchanged");
+
+    await attempt("close claim blocker", repo, ["close", blocker, "--json"]);
+    const claimed = issueRows(await attemptJson("claim after blocker closes", repo, claim));
+    check(
+      claimed.length === 1 &&
+        claimed[0]?.id === id &&
+        claimed[0].status === "in_progress" &&
+        claimed[0].assignee === actor,
+      "claim succeeds after the blocker closes",
+    );
   }
 
   /**
@@ -942,6 +1006,7 @@ export async function runContract(root: string): Promise<number> {
 
   const initialFullPrime = await observeWorkspacePrerequisites();
   await checkIssuesAndDependencies(initialFullPrime);
+  await checkBlockedClaim();
   await checkMemories();
   await checkSetupAndPrime();
 

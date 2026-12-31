@@ -8,19 +8,19 @@ import { presentationFixture } from "./host-diagnostic-fixture";
 test("diagnostics groups repeated hooks while retaining other findings and exact native evidence", () => {
   const names = ["pre-commit", "post-merge", "pre-push", "post-checkout", "prepare-commit-msg"];
   const missing = names.map((name) => ({ name, installed: false, version: "", shim: false, outdated: false }));
-  const shims = names.map((name) => ({ name, installed: true, version: "1.3.4", shim: true, outdated: false }));
+  const shims = names.map((name) => ({ name, installed: true, version: "1.5.0", shim: true, outdated: false }));
   const base = {
     plugin: { name: "fixture", version: "1" },
-    host: "2.3.0",
+    host: "2.7.0",
     context: "ready",
-    guard: { kind: "ready", version: "1.3.4" },
+    guard: { kind: "ready", version: "1.5.0" },
   } satisfies DiagnosticsSnapshot;
   for (const hooks of [missing, shims]) {
     const snapshot: DiagnosticsSnapshot = {
       ...base,
       hooks,
       local: {
-        witness: { state: "differ", recorded: "1.3.1", running: "1.3.4" },
+        witness: { state: "differ", recorded: "1.3.1", running: "1.5.0" },
         managedInstructions: { state: "available", full: 0 },
         sharedSkill: "readable",
       },
@@ -28,7 +28,7 @@ test("diagnostics groups repeated hooks while retaining other findings and exact
     };
     const report = renderHealthReport(snapshot, 2000, true);
     const [summary, details] = report.split("\nDetails: ");
-    expect(summary).toContain("1.3.1 ≠ CLI 1.3.4");
+    expect(summary).toContain("1.3.1 ≠ CLI 1.5.0");
     expect(summary).toContain("| Context | ⚠️ | Loaded under bd 1.3.1 |");
     const captured = JSON.parse(details!);
     expect(captured.hooks).toEqual(hooks);
@@ -47,7 +47,7 @@ test("diagnostic duplicate findings preserve root and last-request provenance", 
   const report = renderHealthReport(
     {
       plugin: {},
-      host: "2.3.0",
+      host: "2.7.0",
       context: "ready",
       guard: { kind: "ready" },
       hooks: [],
@@ -75,11 +75,11 @@ test("witness guidance links the pinned release guide", () => {
   const report = renderHealthReport(
     {
       plugin: {},
-      host: "2.3.0",
+      host: "2.7.0",
       context: "ready",
       guard: { kind: "ready" },
       hooks: [],
-      local: { witness: { state: "differ", recorded: "1.3.1", running: "1.3.4" } },
+      local: { witness: { state: "differ", recorded: "1.3.1", running: "1.5.0" } },
     },
     0,
     true,
@@ -119,7 +119,7 @@ PATH: \`/fixture\`
 
 | Check | Status | Value |
 |---|---|---|
-| Host | ✅ | OpenCode 2.3.0 |
+| Host | ✅ | OpenCode 2.7.0 |
 | Commands | ✅ | 30/30 present |
 | Skill | ✅ | oc-beads active · shared: absent |
 | Typed tools | ✅ | Registered |
@@ -130,16 +130,16 @@ PATH: \`/fixture\`
 
 | Check | Status | Value |
 |---|---|---|
-| bd CLI | ✅ | 1.3.4 |
+| bd CLI | ✅ | 1.5.0 |
 | Workspace | ✅ | Located |
-| Recorded bd version | — | 1.3.4 = CLI |
+| Recorded bd version | — | 1.5.0 = CLI |
 | Git hooks | ✅ | 5/5 installed (shims) |
 | Sync target | ✅ | Resolved · origin |`);
   expect(report).toContain("## Beads diagnostics — ✅ Healthy");
   expect(report).toContain("**Plugin**");
   expect(report).toContain("**Beads**");
   expect(report).toContain("| Check | Status | Value |");
-  expect(report).toContain("| Recorded bd version | — | 1.3.4 = CLI |");
+  expect(report).toContain("| Recorded bd version | — | 1.5.0 = CLI |");
   expect(report).not.toMatch(/partial|Request instructions|Codex|descriptions/i);
   expect(report).not.toMatch(
     /Details:|Limits:|does not establish|model-mediated|unique build|liveQualification|no final-write guarantee|remote freshness/i,
@@ -166,7 +166,7 @@ PATH: \`/fixture\`
 
 | Check | Status | Value |
 |---|---|---|
-| Host | ✅ | OpenCode 2.3.0 |
+| Host | ✅ | OpenCode 2.7.0 |
 | Commands | ✅ | 30/30 present |
 | Skill | ✅ | oc-beads active · shared: absent |
 | Typed tools | ✅ | Registered |
@@ -177,9 +177,9 @@ PATH: \`/fixture\`
 
 | Check | Status | Value |
 |---|---|---|
-| bd CLI | ✅ | 1.3.4 |
+| bd CLI | ✅ | 1.5.0 |
 | Workspace | ✅ | Located |
-| Recorded bd version | — | 1.3.4 = CLI |
+| Recorded bd version | — | 1.5.0 = CLI |
 | Git hooks | ✅ | 5/5 installed (shims) |
 | Sync target | ✅ | Resolved · origin |`);
   expect(first).toContain("| Context | — | Not yet loaded |");
@@ -205,7 +205,7 @@ PATH: \`/fixture\`
 
 | Check | Status | Value |
 |---|---|---|
-| Host | ✅ | OpenCode 2.3.0 |
+| Host | ✅ | OpenCode 2.7.0 |
 | Commands | ✅ | 30/30 present |
 | Skill | ✅ | oc-beads active · shared: absent |
 | Typed tools | ✅ | Registered |
@@ -216,16 +216,16 @@ PATH: \`/fixture\`
 
 | Check | Status | Value |
 |---|---|---|
-| bd CLI | ✅ | 1.3.4 |
+| bd CLI | ✅ | 1.5.0 |
 | Workspace | ✅ | Located |
-| Recorded bd version | — | 1.3.4 = CLI |
+| Recorded bd version | — | 1.5.0 = CLI |
 | Git hooks | — | 0/5 installed · 5 missing/unreadable/unresolved |
 | Sync target | ✅ | Resolved · origin |`);
   const unsupported = {
     ...ready,
     guard: { kind: "unsupported", installed: "1.3.0" },
     context: "withheld",
-    hooks: "failed: unsupported",
+    hooks: "withheld: bd CLI is below the supported minimum",
     syncTarget: undefined,
   } satisfies DiagnosticsSnapshot;
   const incompatible = renderHealthReport(unsupported, 2000);
@@ -243,7 +243,7 @@ bd CLI is below the supported minimum.
 
 | Check | Status | Value |
 |---|---|---|
-| Host | ✅ | OpenCode 2.3.0 |
+| Host | ✅ | OpenCode 2.7.0 |
 | Commands | ✅ | 30/30 present |
 | Skill | ✅ | oc-beads active · shared: absent |
 | Typed tools | ✅ | Registered |
@@ -255,16 +255,16 @@ bd CLI is below the supported minimum.
 | Check | Status | Value |
 |---|---|---|
 | bd CLI | ❌ | 1.3.0 (needs ≥${MINIMUM_BD_VERSION}) |
-| Workspace | — | not observed |
-| Recorded bd version | — | 1.3.4 = CLI |
-| Git hooks | — | observation failed |
-| Sync target | — | Unknown · native listing not performed |
+| Workspace | — | Withheld |
+| Recorded bd version | — | 1.5.0 = CLI |
+| Git hooks | — | Withheld |
+| Sync target | — | Withheld · bd CLI is below the supported minimum |
 
 **Actions**
 
-- Upgrade bd to ≥${MINIMUM_BD_VERSION}, then start a new session. Check: \`bd version\`.`);
+- Installed bd 1.3.0 is unsupported. Required: ${MINIMUM_BD_VERSION}. Back up with the current CLI first. The operator decides about upgrades and migration. Upstream notes: https://github.com/gastownhall/beads/releases/tag/v1.5.0. Plugin 2.8.4 also does not support this CLI.`);
   expect(incompatible).toContain("❌ Unhealthy");
-  expect(incompatible).toContain("| Git hooks | — | observation failed |");
+  expect(incompatible).toContain("| Git hooks | — | Withheld |");
   const incompatibleDetails = renderHealthReport(unsupported, 2000, true);
   expect(incompatibleDetails.split("\nDetails: ")[0]).toContain(incompatible);
   const { findings } = JSON.parse(incompatibleDetails.split("\nDetails: ")[1]!);
@@ -315,7 +315,8 @@ test("diagnostics help distinguishes unconfirmed CLI versions from confirmed ver
   expect(row).toContain("version not confirmed");
   expect(row).toContain(`below minimum ${MINIMUM_BD_VERSION}`);
   expect(row).toContain("run bd version first");
-  expect(row).toContain("upgrade a confirmed below-minimum version");
+  expect(row).toContain("back up with the current CLI");
+  expect(row).toContain("operator decisions");
   expect(row).not.toMatch(/not found|install/i);
 });
 
@@ -357,10 +358,10 @@ test("normal command membership, witness and write uncertainty keep distinct sev
   );
   expect(partialChanged).toContain("| Commands | — | list incomplete · 1 changed |");
   const differs = renderHealthReport(
-    { ...ready, local: { ...ready.local, witness: { state: "differ", recorded: "1.3.1", running: "1.3.4" } } },
+    { ...ready, local: { ...ready.local, witness: { state: "differ", recorded: "1.3.1", running: "1.5.0" } } },
     2000,
   );
-  expect(differs).toContain("| Recorded bd version | — | 1.3.1 ≠ CLI 1.3.4 |");
+  expect(differs).toContain("| Recorded bd version | — | 1.3.1 ≠ CLI 1.5.0 |");
   const matching = renderHealthReport(ready, 2000);
   expect(differs).toContain("## Beads diagnostics — ✅ Healthy");
   expect(differs).toContain("**Beads** ✅ Healthy");
