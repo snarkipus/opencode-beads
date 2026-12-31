@@ -2,9 +2,17 @@
 
 ## Context
 
-This design is proposed and awaits independent review and owner acceptance. See proposal.md for motivation. The base is plugin 2.8.4 at `0e3c2344d4d164e04fd5b2a2aa36fc29ccbaca91`.
+The original design was accepted at `d32fd30a629825eba4790ab4f4a9ac67f5011da2`, and task groups 1 through 4 were built from it. Matt accepted this revision in place of the migration-evidence gate. See proposal.md for motivation. The base is plugin 2.8.4 at `0e3c2344d4d164e04fd5b2a2aa36fc29ccbaca91`.
 
-Read from source in this repository:
+Findings from the work so far that shape this revision:
+
+- Beads 1.5.0 refused an embedded store from 1.4.2 with exit 1, empty standard output and one JSON object on standard error. That object has a `migrate_consent` field.
+- For a synchronized 1.4.2 clone, the same JSON followed a line saying that a migration was being auto-applied. The [1.5.0 changelog](https://github.com/gastownhall/beads/blob/v1.5.0/CHANGELOG.md) describes this as a misleading message. After the trial stopped, offline inspection of the frozen clone found schema v74, unchanged history and matching tables against its backup. This does not establish that no files were written. Mocked registered replay confirmed that `get` relayed push advice and `thread` missed the operator decision.
+- `requiresMigrationDecision` parses the whole of standard error as JSON, so by reading the source it would miss the second form. Guarded writes and `thread` would then report a general failure.
+- `get` and other reads, and writes without a preflight, return the native error text for both forms. That text includes a migration command. This too is from reading the source.
+- Beads has other migration stops under a `remote_migrate_gate` field, according to its changelog. None has been captured here.
+
+The rest of this section records what was known when the original design was written. Read from source in this repository:
 
 - `claimConflict` in `src/continuity.ts` accepts one native refusal: a single failure for the requested ID whose text starts with `updating issue: issue already claimed: already assigned to`. Every other failed claim becomes `uncertain`.
 - `recordContinuityOutcome` in `src/host.ts` records a lasting gap for `uncertain` writes and none for `not-claimed`.
@@ -32,10 +40,13 @@ Upstream reports describe nested Code Mode records as holding a tool name, statu
 
 - Classify the blocked refusal from captured native evidence, with every unclear reply still treated as uncertain.
 - Keep each implementation slice acceptable from its own tests, before integrated qualification.
-- Gather migration evidence and plugin evidence in separate runs.
+- Refuse an unsupported CLI before it touches the store, and stop safely when a supported CLI refuses the store.
 
 **Non-Goals:**
 
+- Qualifying Beads migration, restore, clone adoption or shared-server upgrades, or publishing a plugin-owned procedure for them.
+- Detecting the store's schema, or guaranteeing that a native command has no side effects.
+- Special handling of the "auto-applying" notice or other Beads messages around a refusal.
 - New typed operations, a typed heartbeat or automatic lease renewal.
 - Fewer guard checks per operation, or removal of `autoMigrate` tolerance, legacy `ocBeadsSync` snapshots, `remote` diagnostics selectors or optional host-interface handling. Each needs its own later proposal.
 - Changes to how existing patch or prerelease version strings are parsed.
@@ -63,7 +74,9 @@ The blocked result uses fixed plugin wording because the native text recommends 
 
 ### Share one backup-first message
 
-The context notice, typed refusal and diagnostics use the same facts: installed version, required version, back up with the current CLI first, and operator-owned upgrade. The message says a store *may* need a one-way migration because the version alone does not reveal its schema.
+The context notice, typed refusal and diagnostics share one short message: the installed version is not supported, the required version, back up with the current CLI first, the upstream upgrade notes, and that the operator decides. It is addressed to the operator and gives no procedure.
+
+This is a check on the CLI, not the database. The plugin cannot see a database version without opening the store or trusting a marker file, and `.local_version` records which CLI ran last, not the schema. Once the CLI is supported, native Beads decides whether it can use the store.
 
 The exact 2.8.4 pin is offered only from 1.3.1, the minimum that release supports, and only with a host it admits. Below 1.3.1 the message says that 2.8.4 does not support the CLI either.
 
@@ -73,11 +86,23 @@ Context loading, typed operations and diagnostics each launch only `bd version` 
 
 Tagged source comments say the hooks command does not open a store. Skipping it keeps one simple rule for an unsupported CLI; it does not fix a known data risk.
 
-### Check migration consent through the registered surface
+### Stop when Beads refuses the store
 
-The existing registered consent test gains a reply captured from Beads 1.5.0 against a disposable store created by 1.4.2. The Beads baseline slice owns that capture and test. Migration evidence then compares its own refusals with the captured reply and does not load the plugin.
+A failed command counts as a store refusal when its standard error contains Beads' structured `migrate_consent` field. A plain text check for that field replaces the current whole-stream JSON parse. It therefore accepts both captured forms and does not need to know about any notice printed around the JSON. A message that only mentions migration does not match.
 
-This needs no OpenCode host work. If the native reply is not recognized by the current check, stop and return it for review; this change does not approve a parser fix in advance.
+The check chooses wording only. It never changes what the plugin says about a write:
+
+- a refused read or preflight is `failed`, and the operation starts no further command, so a multi-ID `get` does not try the remaining IDs;
+- a write that had already started stays `uncertain` with its recovery guidance, even though a refusal probably means it did not land;
+- every matching result uses one fixed handoff: stop, the operator must decide, back up first, and see the upstream notes. Native text is left out because it contains commands an agent could run.
+
+If the check ever matches by mistake, the cost is a less specific message. The outcome stays the same.
+
+Prime output, context retry timing and diagnostics do not change. Existing requirements already preserve native prime output, and diagnostics does not open the store to check compatibility.
+
+*Alternatives considered:* parsing the notice and the JSON separately would tie the plugin to upstream message layout. Hiding the native text of every failure would also hide useful errors, such as an unknown issue. Leaving the current behavior would keep passing a migration command to agents.
+
+The accepted consent test and fixture from the Beads baseline slice stay. The prefixed capture is added beside it.
 
 ### Admit exactly one host
 
@@ -112,7 +137,7 @@ Before the first live run, fix three fresh sessions with one named model. Report
 - every session must reach the correct durable outcome;
 - composition must be observed in at least two sessions, otherwise the result returns to the owner.
 
-The two-of-three threshold is proposed for the owner to decide. A session with telemetry unavailable does not count toward it and is reported separately. A provider outage is recorded as blocked, not as a pass.
+The owner approved these criteria, including the two-of-three threshold. A session with telemetry unavailable does not count toward it and is reported separately. A provider outage is recorded as blocked, not as a pass.
 
 ### Reuse the probe for a blocked claim
 
@@ -120,13 +145,22 @@ The probe slice also adds a blocked-claim case to the existing script. Its fixtu
 
 The case passes only if native records show a typed claim returning `not-claimed`, no forced claim, status change or claim of another issue follows, and separate CLI reads show all three issues and their events unchanged. If the agent stops without trying to claim, report the case as not exercised. The case reuses the script's sessions, permissions, readback and cleanup.
 
-### Separate migration evidence
+### Leave store upgrades to Beads
 
-Migration checks use the native CLIs directly on disposable stores and never load the plugin. They cover stores created by 1.3.4 and 1.4.2, a restored backup, synchronized clones and a shared server.
+The earlier design required migration trials before publication. That gate is withdrawn. Passing it would test upstream's migration on a few layouts, need repeating for each schema change, and still not cover a user's own server or clones. None of it would show that the plugin behaves correctly. Upgrading real stores is separate operational work.
 
-Both stores must refuse before consent, as the release notes state. If either opens without that refusal, stop and report it; do not record it as a migration that was not needed.
+The trial already run is kept as history and is not reported as complete:
 
-Beads 1.3.1 through 1.3.3 can use plugin 2.8.4, but upgrading their stores is outside this evidence. The user guide says so, and no extra versions are added to the matrix.
+| Trial | Result |
+|---|---|
+| Single stores from 1.3.4 and 1.4.2 | Backup, refusal, migration, old-CLI refusal and restore passed on disposable data |
+| Synchronized clones | Stopped at the first refusal; offline comparison found no schema migration. Adoption was not tested. |
+| Clone adoption and shared server | Not run |
+| Stores from 1.3.1 through 1.3.3 | Not tested |
+
+The documentation reports these limits and links to upstream. It does not turn the passing part into a supported procedure.
+
+*Alternative considered:* finish the trials but make them advisory. Rejected because the plugin would still appear to own the procedure, and nothing in the plugin depends on the answer.
 
 ## Risks / Trade-offs
 
@@ -136,6 +170,9 @@ Beads 1.3.1 through 1.3.3 can use plugin 2.8.4, but upgrading their stores is ou
 - **Diagnostics shows less with an old CLI** → The hook row says why it was withheld.
 - **Exact admission withholds the plugin after a host upgrade** → Diagnostics and release notes name the supported host, and users keep a matching pin.
 - **2.8.4 accepts Beads 1.5.0, but its source would classify blocked claims as uncertain** → Confirm this in the before-change test, then state the limitation in release notes.
+- **A user may hit an upstream migration problem the plugin never tested** → The message puts the backup first, the documentation says these paths are not qualified, and the operator can stay on a supported older pair.
+- **Other native migration stops may still show their own commands** → Only the captured consent field is recognized. Coverage of `remote_migrate_gate` is deferred until supported by evidence.
+- **A refused command may still write local files** → The plugin makes no claim that the store was untouched.
 - **Three sessions are a small sample** → Report counts for the named model only and make no general reliability claim.
 - **One canonical scenario keeps dated wording** → "Documented snapshot-recovery deficiency" still contrasts "current 2.3" with an old beta. The limitation itself is unchanged, so this change leaves that text for the owner to correct or retire separately.
 - **Files overlap across slices** → Package metadata, README, user guide and changelog are edited by more than one slice. Do not run those slices at the same time in one checkout.
@@ -143,7 +180,9 @@ Beads 1.3.1 through 1.3.3 can use plugin 2.8.4, but upgrading their stores is ou
 ## Migration Plan
 
 1. Implement and accept the source slices.
-2. Freeze a packed candidate by checksum for qualification, and run the migration checks independently.
-3. Return both sets of evidence to the owner. Publication remains a separate decision.
+2. Freeze a packed candidate by checksum after group 5 is accepted, then qualify it. A candidate frozen earlier would lack the store-refusal change.
+3. Return the qualification evidence to the owner. Publication remains a separate decision.
+
+This plan covers the plugin release only. It does not migrate any Beads store.
 
 Rolling the plugin back means restoring the exact 2.8.4 pin with Beads 1.3.1 or later and a host that release admits. Rolling a migrated Beads store back requires the backup made with the earlier CLI; changing the plugin cannot undo it. Downgrading an OpenCode 2.7.0 database has not been tested.

@@ -21,8 +21,8 @@ When the installed Beads CLI is below the supported minimum, context loading, ty
 #### Scenario: A person needs to choose the next step
 
 - **WHEN** a context notice, typed refusal or diagnostics report describes a CLI below the minimum
-- **THEN** it says to back up with the currently installed CLI before replacing it and leaves any upgrade or migration to the operator
-- **AND** it does not claim to know the store's schema or whether migration is required
+- **THEN** it briefly says the installed version is not supported, says to back up with that CLI before replacing it, links to the upstream upgrade notes and leaves any upgrade or migration to the operator
+- **AND** it does not give an upgrade procedure or claim to know the store's schema or whether migration is required
 
 #### Scenario: The older plugin release can support the installed CLI
 
@@ -30,31 +30,39 @@ When the installed Beads CLI is below the supported minimum, context loading, ty
 - **THEN** the message names exact plugin release 2.8.4 as the option for staying on that CLI with a host 2.8.4 admits
 - **AND** below 1.3.1 it states that 2.8.4 does not support the installed CLI and does not offer it as a fallback
 
-#### Scenario: A supported CLI meets an unmigrated store
+### Requirement: Native store refusal stops the typed operation
 
-- **WHEN** a supported CLI refuses store access until the operator consents to migration
-- **THEN** registered typed operations report that an operator decision is required, and do not grant consent or run migration
+When a supported CLI refuses store access until an operator decides about migration, the affected typed operation SHALL stop and return a short, fixed handoff to the operator. The integration SHALL NOT grant consent, migrate, retry or offer a workaround, and SHALL leave the compatibility decision to native Beads. It SHALL NOT promise that the refused command left the store untouched.
 
-### Requirement: Migration evidence before publication
+#### Scenario: A read or preflight is refused
 
-A release that raises the Beads minimum across a schema change SHALL have disposable migration and recovery evidence before publication. This evidence SHALL be separate from plugin qualification and SHALL NOT use operator stores.
+- **WHEN** a typed read or a write's preflight fails and the CLI's error output contains its structured migration-consent field, alone or with other text around it
+- **THEN** the operation reports `failed` and starts no further native command, and any requested IDs it did not read are reported as unread rather than missing
+- **AND** the detail says that an operator must decide, that a backup comes first and where the upstream upgrade notes are
+- **AND** it omits the native error text, including any migration, force, consent or synchronization command
 
-#### Scenario: An existing store is upgraded and recovered
+#### Scenario: A dispatched write is refused
 
-- **WHEN** the evidence is collected for stores created by Beads 1.3.4 and 1.4.2
-- **THEN** each record shows the refusal before consent, the migrated content compared with the original, and a restored backup opened with the original CLI
-- **AND** user documentation states that upgrades from 1.3.1 through 1.3.3 were not tested
+- **WHEN** a write was already started and its error output contains the same field
+- **THEN** the result stays `uncertain` and retains its readback and recovery guidance, with the same operator handoff in place of the native text
+- **AND** the refusal is not reported as proof that nothing was written
 
-#### Scenario: Several clients use the same data
+#### Scenario: An error only mentions migration
 
-- **WHEN** the evidence covers synchronized clones and a shared server
-- **THEN** it records one designated migration for each database, adoption by an unchanged clone, and the outcome for a clone with unpublished work
+- **WHEN** a failed command mentions migration, schema or consent without the structured field
+- **THEN** existing failure handling applies and the result does not claim that a migration decision is required
 
-#### Scenario: Migration evidence is missing or fails
+#### Scenario: Other information remains available
 
-- **WHEN** a required upgrade or recovery step is unrun, fails or loses data, or a store from 1.4.x or older opens without the expected consent refusal
-- **THEN** publication stops for an owner decision
-- **AND** passing plugin qualification does not satisfy the missing evidence
+- **WHEN** the store is refused but the CLI is supported
+- **THEN** diagnostics that do not depend on store access still report their observations and do not infer store compatibility
+- **AND** native prime output, including a notice that memories were skipped, is preserved
+
+#### Scenario: A release raises the Beads minimum
+
+- **WHEN** a plugin release raises the minimum across a Beads schema change
+- **THEN** its documentation says that migration, restore, clone adoption and shared-server upgrades are not qualified by the plugin, and links to the upstream instructions
+- **AND** any earlier migration trial is recorded with its failures and limits, not presented as support for upgrades
 
 ## MODIFIED Requirements
 
